@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Seguimiento de Mantenimiento Minero</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        [x-cloak] { display: none !important; }
+        .sidebar-item:hover { background-color: rgba(59, 130, 246, 0.1); }
+        .active { background-color: rgba(59, 130, 246, 0.2); border-left: 4px solid #3b82f6; }
+        .sortable:hover { cursor: pointer; background-color: rgba(243, 244, 246, 0.5); }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans" x-data="maintenanceApp()">
+    <div class="flex h-screen">
+        <!-- Sidebar -->
+        <div class="w-64 bg-white shadow-md">
+            <div class="p-4 border-b">
+                <h1 class="text-xl font-bold text-blue-600">Mantenimiento Minero</h1>
+            </div>
+            <nav class="mt-4">
+                <div @click="currentView = 'dashboard'" :class="{'active': currentView === 'dashboard'}" class="sidebar-item flex items-center p-4 text-gray-700">
+                    <i class="fas fa-chart-line mr-3"></i>
+                    <span>Dashboard</span>
+                </div>
+                <div @click="currentView = 'form'" :class="{'active': currentView === 'form'}" class="sidebar-item flex items-center p-4 text-gray-700">
+                    <i class="fas fa-plus-circle mr-3"></i>
+                    <span>Nueva Solicitud</span>
+                </div>
+                <div @click="currentView = 'list'" :class="{'active': currentView === 'list'}" class="sidebar-item flex items-center p-4 text-gray-700">
+                    <i class="fas fa-list mr-3"></i>
+                    <span>Solicitudes</span>
+                </div>
+            </nav>
+        </div>
+
+        <!-- Main Content -->
+        <div class="flex-1 overflow-auto">
+            <!-- Header -->
+            <header class="bg-white shadow p-4 flex justify-between items-center">
+                <h2 class="text-xl font-semibold" x-text="viewTitle"></h2>
+                <div class="flex items-center space-x-4">
+                    <span class="text-gray-600">Usuario: <strong>Admin</strong></span>
+                    <button class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 transition">
+                        <i class="fas fa-sign-out-alt mr-2"></i>Salir
+                    </button>
+                </div>
+            </header>
+
+            <!-- Content Area -->
+            <main class="p-6">
+                <!-- Dashboard View -->
+                <div x-show="currentView === 'dashboard'" x-cloak>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                        <div class="bg-white p-6 rounded-lg shadow">
+                            <div class="flex items-center">
+                                <div class="p-3 rounded-full bg-blue-100 text-blue-500">
+                                    <i class="fas fa-clipboard-list text-2xl"></i>
+                                </div>
+                                <div class="ml-4">
+                                    <h3 class="text-lg font-semibold">Pendientes</h3>
+                                    <p class="text-2xl font-bold" x-text="stats.pending"></p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow">
+                            <div class="flex items-center">
+                                <div class="p-3 rounded-full bg-yellow-100 text-yellow-500">
+                                    <i class="fas fa-cogs text-2xl"></i>
+                                </div>
+                                <div class="ml-4">
+                                    <h3 class="text-lg font-semibold">En Progreso</h3>
+                                    <p class="text-2xl font-bold" x-text="stats.inProgress"></p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow">
+                            <div class="flex items-center">
+                                <div class="p-3 rounded-full bg-green-100 text-green-500">
+                                    <i class="fas fa-check-circle text-2xl"></i>
+                                </div>
+                                <div class="ml-4">
+                                    <h3 class="text-lg font-semibold">Cerradas</h3>
+                                    <p class="text-2xl font-bold" x-text="stats.closed"></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-white p-6 rounded-lg shadow">
+                            <h3 class="text-lg font-semibold mb-4">Solicitudes por Estado</h3>
+                            <canvas id="statusChart" width="400" height="200"></canvas>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow">
+                            <h3 class="text-lg font-semibold mb-4">Distribución por Clase de Automotor</h3>
+                            <canvas id="classChart" width="400" height="200"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Form View -->
+                <div x-show="currentView === 'form'" x-cloak>
+                    <div class="bg-white p-6 rounded-lg shadow">
+                        <h3 class="text-lg font-semibold mb-4">Nueva Solicitud de Mantenimiento</h3>
+                        <form @submit.prevent="saveRequest()">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label class="block text-gray-700 mb-2">N° Interno</label>
+                                    <input type="text" x-model="form.internalNumber" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                </div>
+                                <div>
+                                    <label class="block text-gray-700 mb-2">Marca</label>
+                                    <input type="text" x-model="form.brand" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                </div>
+                                <div>
+                                    <label class="block text-gray-700 mb-2">Línea</label>
+                                    <input type="text" x-model="form.line" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                </div>
+                                <div>
+                                    <label class="block text-gray-700 mb-2">Placa</label>
+                                    <input type="text" x-model="form.plate" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                </div>
+                                <div>
+                                    <label class="block text-gray-700 mb-2">Modelo</label>
+                                    <input type="text" x-model="form.model" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                </div>
+                                <div>
+                                    <label class="block text-gray-700 mb-2">Tipo de Vehículo</label>
+                                    <select x-model="form.vehicleType" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                        <option value="">Seleccionar...</option>
+                                        <option value="Camión">Camión</option>
+                                        <option value="Excavadora">Excavadora</option>
+                                        <option value="Bulldozer">Bulldozer</option>
+                                        <option value="Cargador Frontal">Cargador Frontal</option>
+                                        <option value="Retroexcavadora">Retroexcavadora</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-gray-700 mb-2">Clase de Automotor</label>
+                                    <select x-model="form.vehicleClass" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                        <option value="">Seleccionar...</option>
+                                        <option value="Pesado">Pesado</option>
+                                        <option value="Semipesado">Semipesado</option>
+                                        <option value="Ligero">Ligero</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-gray-700 mb-2">Centro de Costo</label>
+                                    <input type="text" x-model="form.costCenter" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                </div>
+                            </div>
+                            <div class="mt-6">
+                                <button type="submit" class="bg-blue-500 text-white px-6 py-2 rounded-lg hover:bg-blue-600 transition">
+                                    <i class="fas fa-save mr-2"></i>Guardar Solicitud
+                                </button>
+                                <button type="button" @click="resetForm()" class="ml-2 bg-gray-300 text-gray-700 px-6 py-2 rounded-lg hover:bg-gray-400 transition">
+                                    <i class="fas fa-redo mr-2"></i>Limpiar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- List View -->
+                <div x-show="currentView === 'list'" x-cloak>
+                    <div class="bg-white p-6 rounded-lg shadow">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-semibold">Lista de Solicitudes</h3>
+                            <div class="flex space-x-2">
+                                <input type="text" x-model="searchTerm" placeholder="Buscar..." class="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <select x-model="filterStatus" class="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="">Todos los estados</option>
+                                    <option value="Pendiente">Pendiente</option>
+                                    <option value="En Progreso">En Progreso</option>
+                                    <option value="Cerrada">Cerrada</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full bg-white">
+                                <thead>
+                                    <tr class="bg-gray-100">
+                                        <th class="py-2 px-4 border-b text-left sortable" @click="sortBy('id')">ID <i class="fas fa-sort text-xs"></i></th>
+                                        <th class="py-2 px-4 border-b text-left sortable" @click="sortBy('internalNumber')">N° Interno <i class="fas fa-sort text-xs"></i></th>
+                                        <th class="py-2 px-4 border-b text-left">Marca</th>
+                                        <th class="py-2 px-4 border-b text-left">Modelo</th>
+                                        <th class="py-2 px-4 border-b text-left">Tipo</th>
+                                        <th class="py-2 px-4 border-b text-left sortable" @click="sortBy('status')">Estado <i class="fas fa-sort text-xs"></i></th>
+                                        <th class="py-2 px-4 border-b text-left">Asignado a</th>
+                                        <th class="py-2 px-4 border-b text-left">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="request in paginatedRequests" :key="request.id">
+                                        <tr class="hover:bg-gray-50">
+                                            <td class="py-2 px-4 border-b" x-text="request.id"></td>
+                                            <td class="py-2 px-4 border-b" x-text="request.internalNumber"></td>
+                                            <td class="py-2 px-4 border-b" x-text="request.brand"></td>
+                                            <td class="py-2 px-4 border-b" x-text="request.model"></td>
+                                            <td class="py-2 px-4 border-b" x-text="request.vehicleType"></td>
+                                            <td class="py-2 px-4 border-b">
+                                                <span class="px-2 py-1 rounded-full text-xs" 
+                                                    :class="{
+                                                        'bg-yellow-100 text-yellow-800': request.status === 'Pendiente',
+                                                        'bg-blue-100 text-blue-800': request.status === 'En Progreso',
+                                                        'bg-green-100 text-green-800': request.status === 'Cerrada'
+                                                    }"
+                                                    x-text="request.status">
+                                                </span>
+                                            </td>
+                                            <td class="py-2 px-4 border-b">
+                                                <input type="text" x-model="request.assignedTo" class="w-full px-2 py-1 border rounded focus:outline-none focus:ring-1 focus:ring-blue-500" @change="updateRequest(request)">
+                                            </td>
+                                            <td class="py-2 px-4 border-b">
+                                                <div class="flex space-x-2">
+                                                    <select x-model="request.status" @change="updateRequest(request)" class="px-2 py-1 border rounded focus:outline-none focus:ring-1 focus:ring-blue-500">
+                                                        <option value="Pendiente">Pendiente</option>
+                                                        <option value="En Progreso">En Progreso</option>
+                                                        <option value="Cerrada">Cerrada</option>
+                                                    </select>
+                                                    <button @click="deleteRequest(request.id)" class="text-red-500 hover:text-red-700">
+                                                        <i class="fas fa-trash"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <div class="mt-4 flex justify-between items-center">
+                            <div>
+                                <span x-text="`Mostrando ${startIndex + 1} a ${Math.min(endIndex, filteredRequests.length)} de ${filteredRequests.length} solicitudes`"></span>
+                            </div>
+                            <div class="flex space-x-2">
+                                <button @click="prevPage()" :disabled="currentPage === 1" class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300 disabled:opacity-50">
+                                    <i class="fas fa-chevron-left"></i>
+                                </button>
+                                <template x-for="page in totalPages" :key="page">
+                                    <button @click="goToPage(page)" :class="{'bg-blue-500 text-white': currentPage === page, 'bg-gray-200': currentPage !== page}" class="w-10 h-10 rounded-lg hover:bg-blue-400" x-text="page"></button>
+                                </template>
+                                <button @click="nextPage()" :disabled="currentPage === totalPages" class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300 disabled:opacity-50">
+                                    <i class="fas fa-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        function maintenanceApp() {
+            return {
+                currentView: 'dashboard',
+                requests: [],
+                form: {
+                    id: null,
+                    internalNumber: '',
+                    brand: '',
+                    line: '',
+                    plate: '',
+                    model: '',
+                    vehicleType: '',
+                    vehicleClass: '',
+                    costCenter: '',
+                    status: 'Pendiente',
+                    assignedTo: '',
+                    date: new Date().toISOString().split('T')[0]
+                },
+                searchTerm: '',
+                filterStatus: '',
+                sortField: 'id',
+                sortDirection: 'asc',
+                currentPage: 1,
+                itemsPerPage: 10,
+                statusChart: null,
+                classChart: null,
+
+                init() {
+                    this.loadRequests();
+                    this.$nextTick(() => {
+                        if (this.currentView === 'dashboard') {
+                            this.renderCharts();
+                        }
+                    });
+                    
+                    this.$watch('currentView', (value) => {
+                        if (value === 'dashboard') {
+                            this.$nextTick(() => {
+                                this.renderCharts();
+                            });
+                        }
+                    });
+                },
+
+                get viewTitle() {
+                    switch(this.currentView) {
+                        case 'dashboard': return 'Panel de Control';
+                        case 'form': return 'Nueva Solicitud';
+                        case 'list': return 'Lista de Solicitudes';
+                        default: return '';
+                    }
+                },
+
+                get stats() {
+                    const pending = this.requests.filter(r => r.status === 'Pendiente').length;
+                    const inProgress = this.requests.filter(r => r.status === 'En Progreso').length;
+                    const closed = this.requests.filter(r => r.status === 'Cerrada').length;
+                    
+                    return { pending, inProgress, closed };
+                },
+
+                get filteredRequests() {
+                    let filtered = [...this.requests];
+                    
+                    if (this.searchTerm) {
+                        const term = this.searchTerm.toLowerCase();
+                        filtered = filtered.filter(r => 
+                            r.internalNumber.toLowerCase().includes(term) ||
+                            r.brand.toLowerCase().includes(term) ||
+                            r.model.toLowerCase().includes(term) ||
+                            r.vehicleType.toLowerCase().includes(term) ||
+                            r.plate.toLowerCase().includes(term)
+                        );
+                    }
+                    
+                    if (this.filterStatus) {
+                        filtered = filtered.filter(r => r.status === this.filterStatus);
+                    }
+                    
+                    return filtered;
+                },
+
+                get sortedRequests() {
+                    return [...this.filteredRequests].sort((a, b) => {
+                        let aVal = a[this.sortField];
+                        let bVal = b[this.sortField];
+                        
+                        if (typeof aVal === 'string') {
+                            aVal = aVal.toLowerCase();
+                            bVal = bVal.toLowerCase();
+                        }
+                        
+                        if (this.sortDirection === 'asc') {
+                            return aVal > bVal ? 1 : -1;
+                        } else {
+                            return aVal < bVal ? 1 : -1;
+                        }
+                    });
+                },
+
+                get paginatedRequests() {
+                    const startIndex = (this.currentPage - 1) * this.itemsPerPage;
+                    const endIndex = startIndex + this.itemsPerPage;
+                    return this.sortedRequests.slice(startIndex, endIndex);
+                },
+
+                get totalPages() {
+                    return Math.ceil(this.filteredRequests.length / this.itemsPerPage);
+                },
+
+                get startIndex() {
+                    return (this.currentPage - 1) * this.itemsPerPage;
+                },
+
+                get endIndex() {
+                    return this.startIndex + this.itemsPerPage;
+                },
+
+                loadRequests() {
+                    const savedRequests = localStorage.getItem('maintenanceRequests');
+                    if (savedRequests) {
+                        this.requests = JSON.parse(savedRequests);
+                    } else {
+                        // Datos de ejemplo iniciales
+                        this.requests = [
+                            {
+                                id: 1,
+                                internalNumber: 'EQ-001',
+                                brand: 'Caterpillar',
+                                line: 'Línea A',
+                                plate: 'MN-1234',
+                                model: '777G',
+                                vehicleType: 'Camión',
+                                vehicleClass: 'Pesado',
+                                costCenter: 'CC-001',
+                                status: 'Pendiente',
+                                assignedTo: '',
+                                date: '2023-05-15'
+                            },
+                            {
+                                id: 2,
+                                internalNumber: 'EQ-002',
+                                brand: 'Komatsu',
+                                line: 'Línea B',
+                                plate: 'MN-5678',
+                                model: 'PC8000',
+                                vehicleType: 'Excavadora',
+                                vehicleClass: 'Pesado',
+                                costCenter: 'CC-002',
+                                status: 'En Progreso',
+                                assignedTo: 'Juan Pérez',
+                                date: '2023-05-16'
+                            },
+                            {
+                                id: 3,
+                                internalNumber: 'EQ-003',
+                                brand: 'Liebherr',
+                                line: 'Línea C',
+                                plate: 'MN-9012',
+                                model: 'T 282',
+                                vehicleType: 'Camión',
+                                vehicleClass: 'Pesado',
+                                costCenter: 'CC-003',
+                                status: 'Cerrada',
+                                assignedTo: 'María López',
+                                date: '2023-05-10'
+                            },
+                            {
+                                id: 4,
+                                internalNumber: 'EQ-004',
+                                brand: 'Hitachi',
+                                line: 'Línea A',
+                                plate: 'MN-3456',
+                                model: 'EX5600',
+                                vehicleType: 'Excavadora',
+                                vehicleClass: 'Pesado',
+                                costCenter: 'CC-001',
+                                status: 'Pendiente',
+                                assignedTo: '',
+                                date: '2023-05-17'
+                            },
+                            {
+                                id: 5,
+                                internalNumber: 'EQ-005',
+                                brand: 'Volvo',
+                                line: 'Línea B',
+                                plate: 'MN-7890',
+                                model: 'A60H',
+                                vehicleType: 'Camión',
+                                vehicleClass: 'Semipesado',
+                                costCenter: 'CC-002',
+                                status: 'En Progreso',
+                                assignedTo: 'Carlos Rodríguez',
+                                date: '2023-05-14'
+                            }
+                        ];
+                        this.saveRequests();
+                    }
+                },
+
+                saveRequests() {
+                    localStorage.setItem('maintenanceRequests', JSON.stringify(this.requests));
+                },
+
+                resetForm() {
+                    this.form = {
+                        id: null,
+                        internalNumber: '',
+                        brand: '',
+                        line: '',
+                        plate: '',
+                        model: '',
+                        vehicleType: '',
+                        vehicleClass: '',
+                        costCenter: '',
+                        status: 'Pendiente',
+                        assignedTo: '',
+                        date: new Date().toISOString().split('T')[0]
+                    };
+                },
+
+                saveRequest() {
+                    if (this.form.id) {
+                        // Actualizar solicitud existente
+                        const index = this.requests.findIndex(r => r.id === this.form.id);
+                        if (index !== -1) {
+                            this.requests[index] = { ...this.form };
+                        }
+                    } else {
+                        // Crear nueva solicitud
+                        const newId = this.requests.length > 0 ? Math.max(...this.requests.map(r => r.id)) + 1 : 1;
+                        this.requests.push({
+                            ...this.form,
+                            id: newId
+                        });
+                    }
+                    
+                    this.saveRequests();
+                    this.resetForm();
+                    
+                    Swal.fire({
+                        title: '¡Éxito!',
+                        text: 'La solicitud ha sido guardada correctamente',
+                        icon: 'success',
+                        confirmButtonText: 'Aceptar'
+                    });
+                    
+                    this.currentView = 'list';
+                },
+
+                updateRequest(request) {
+                    const index = this.requests.findIndex(r => r.id === request.id);
+                    if (index !== -1) {
+                        this.requests[index] = { ...request };
+                        this.saveRequests();
+                    }
+                },
+
+                deleteRequest(id) {
+                    Swal.fire({
+                        title: '¿Estás seguro?',
+                        text: 'Esta acción no se puede revertir',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33',
+                        cancelButtonColor: '#3085d6',
+                        confirmButtonText: 'Sí, eliminar',
+                        cancelButtonText: 'Cancelar'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            this.requests = this.requests.filter(r => r.id !== id);
+                            this.saveRequests();
+                            
+                            Swal.fire(
+                                '¡Eliminado!',
+                                'La solicitud ha sido eliminada',
+                                'success'
+                            );
+                        }
+                    });
+                },
+
+                sortBy(field) {
+                    if (this.sortField === field) {
+                        this.sortDirection = this.sortDirection === 'asc' ? 'desc' : 'asc';
+                    } else {
+                        this.sortField = field;
+                        this.sortDirection = 'asc';
+                    }
+                },
+
+                nextPage() {
+                    if (this.currentPage < this.totalPages) {
+                        this.currentPage++;
+                    }
+                },
+
+                prevPage() {
+                    if (this.currentPage > 1) {
+                        this.currentPage--;
+                    }
+                },
+
+                goToPage(page) {
+                    this.currentPage = page;
+                },
+
+                renderCharts() {
+                    // Destruir gráficos existentes si los hay
+                    if (this.statusChart) {
+                        this.statusChart.destroy();
+                    }
+                    if (this.classChart) {
+                        this.classChart.destroy();
+                    }
+                    
+                    // Gráfico de barras - Solicitudes por estado
+                    const statusCtx = document.getElementById('statusChart').getContext('2d');
+                    this.statusChart = new Chart(statusCtx, {
+                        type: 'bar',
+                        data: {
+                            labels: ['Pendiente', 'En Progreso', 'Cerrada'],
+                            datasets: [{
+                                label: 'Solicitudes',
+                                data: [
+                                    this.requests.filter(r => r.status === 'Pendiente').length,
+                                    this.requests.filter(r => r.status === 'En Progreso').length,
+                                    this.requests.filter(r => r.status === 'Cerrada').length
+                                ],
+                                backgroundColor: [
+                                    'rgba(255, 206, 86, 0.7)',
+                                    'rgba(54, 162, 235, 0.7)',
+                                    'rgba(75, 192, 192, 0.7)'
+                                ],
+                                borderColor: [
+                                    'rgb(255, 206, 86)',
+                                    'rgb(54, 162, 235)',
+                                    'rgb(75, 192, 192)'
+                                ],
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: {
+                                        precision: 0
+                                    }
+                                }
+                            }
+                        }
+                    });
+                    
+                    // Gráfico circular - Distribución por clase de automotor
+                    const classCtx = document.getElementById('classChart').getContext('2d');
+                    const classCounts = {
+                        'Pesado': this.requests.filter(r => r.vehicleClass === 'Pesado').length,
+                        'Semipesado': this.requests.filter(r => r.vehicleClass === 'Semipesado').length,
+                        'Ligero': this.requests.filter(r => r.vehicleClass === 'Ligero').length
+                    };
+                    
+                    this.classChart = new Chart(classCtx, {
+                        type: 'pie',
+                        data: {
+                            labels: Object.keys(classCounts),
+                            datasets: [{
+                                data: Object.values(classCounts),
+                                backgroundColor: [
+                                    'rgba(255, 99, 132, 0.7)',
+                                    'rgba(54, 162, 235, 0.7)',
+                                    'rgba(255, 206, 86, 0.7)'
+                                ],
+                                borderColor: [
+                                    'rgb(255, 99, 132)',
+                                    'rgb(54, 162, 235)',
+                                    'rgb(255, 206, 86)'
+                                ],
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            responsive: true
+                        }
+                    });
+                }
+            }
+        }
+    </script>
+</body>
+</html>
