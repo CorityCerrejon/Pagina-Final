@@ -20,17 +20,64 @@
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
-    <style>
-        [x-cloak] { display: none !important; }
-        .sidebar-item:hover { background-color: rgba(59, 130, 246, 0.1); }
-        .active { background-color: rgba(59, 130, 246, 0.2); border-left: 4px solid #3b82f6; }
-        .sortable:hover { cursor: pointer; background-color: rgba(243, 244, 246, 0.5); }
-    </style>
+    <!-- CSS -->
+    <link rel="stylesheet" href="css/styles.css">
+    
+    <!-- JS - Orden correcto de carga -->
+    <script src="js/data/config.js"></script>
+    <script src="js/data/sampleData.js"></script>
+    <script src="js/services/storageService.js"></script>
+    <script src="js/services/authService.js"></script>
+    <script src="js/services/permissionService.js"></script>
+    <script src="js/utils/dateUtils.js"></script>
+    <script src="js/utils/validationUtils.js"></script>
+    <script src="js/utils/chartUtils.js"></script>
+    <script src="js/components/sidebar.js"></script>
+    <script src="js/components/header.js"></script>
+    <script src="js/components/form.js"></script>
+    <script src="js/components/list.js"></script>
+    <script src="js/components/dashboard.js"></script>
+    <script src="js/app.js"></script>
 </head>
 <body class="bg-gray-50 font-sans" x-data="maintenanceApp()">
-    <div class="flex h-screen">
+    <!-- Vista de Login -->
+    <div x-show="currentView === 'login'" x-cloak class="flex items-center justify-center h-screen bg-gray-50">
+        <div class="max-w-md w-full bg-white p-8 rounded-lg shadow-md">
+            <div class="text-center mb-8">
+                <div class="mx-auto h-16 w-16 bg-blue-500 rounded-full flex items-center justify-center mb-4">
+                    <i class="fas fa-tools text-white text-2xl"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-gray-900">Sistema de Mantenimiento Minero</h1>
+                <p class="mt-2 text-gray-600">Inicia sesión para continuar</p>
+            </div>
+            
+            <form @submit.prevent="login()">
+                <div class="mb-4">
+                    <label class="block text-gray-700 mb-2">Usuario</label>
+                    <input type="text" x-model="loginForm.username" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <div class="mb-6">
+                    <label class="block text-gray-700 mb-2">Contraseña</label>
+                    <input type="password" x-model="loginForm.password" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                </div>
+                <button type="submit" class="w-full bg-blue-500 text-white py-2 rounded-lg hover:bg-blue-600 transition">
+                    Iniciar Sesión
+                </button>
+            </form>
+            
+            <div class="mt-6 text-center text-sm text-gray-600">
+                <p class="font-semibold mb-2">Usuarios de prueba:</p>
+                <p>Admin: admin / admin123</p>
+                <p>Editor: editor / editor123</p>
+                <p>Viewer: viewer / viewer123</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Aplicación Principal -->
+    <div x-show="currentView !== 'login'" x-cloak class="flex h-screen">
         <!-- Sidebar -->
-        <div class="w-64 bg-white shadow-md">
+        <div x-data="sidebarComponent" class="w-64 bg-white shadow-md">
             <div class="p-4 border-b">
                 <h1 class="text-xl font-bold text-blue-600">Mantenimiento Minero</h1>
             </div>
@@ -39,7 +86,7 @@
                     <i class="fas fa-chart-line mr-3"></i>
                     <span>Dashboard</span>
                 </div>
-                <div @click="currentView = 'form'" :class="{'active': currentView === 'form'}" class="sidebar-item flex items-center p-4 text-gray-700">
+                <div @click="currentView = 'form'" :class="{'active': currentView === 'form'}" class="sidebar-item flex items-center p-4 text-gray-700" x-show="AuthService.hasPermission('create_request')">
                     <i class="fas fa-plus-circle mr-3"></i>
                     <span>Nueva Solicitud</span>
                 </div>
@@ -47,26 +94,44 @@
                     <i class="fas fa-list mr-3"></i>
                     <span>Solicitudes</span>
                 </div>
+                
+                <!-- Herramientas de Administración -->
+                <div class="mt-8 px-4" x-show="AuthService.hasPermission('generate_test_data') || AuthService.hasPermission('clear_all_data')">
+                    <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Herramientas de Administración</h3>
+                    <div class="mt-2 space-y-2">
+                        <button @click="generateTestData()" 
+                                x-show="AuthService.hasPermission('generate_test_data')"
+                                class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded">
+                            <i class="fas fa-magic mr-2"></i>Generar Datos de Prueba
+                        </button>
+                        <button @click="clearAllData()" 
+                                x-show="AuthService.hasPermission('clear_all_data')"
+                                class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 rounded">
+                            <i class="fas fa-trash-alt mr-2"></i>Eliminar Todos los Datos
+                        </button>
+                    </div>
+                </div>
             </nav>
         </div>
 
         <!-- Main Content -->
         <div class="flex-1 overflow-auto">
             <!-- Header -->
-            <header class="bg-white shadow p-4 flex justify-between items-center">
+            <div x-data="headerComponent" class="bg-white shadow p-4 flex justify-between items-center">
                 <h2 class="text-xl font-semibold" x-text="viewTitle"></h2>
                 <div class="flex items-center space-x-4">
-                    <span class="text-gray-600">Usuario: <strong>Admin</strong></span>
-                    <button class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 transition">
+                    <span class="text-gray-600">Usuario: <strong x-text="AuthService.getCurrentUser().name"></strong></span>
+                    <span class="text-gray-600">Rol: <strong x-text="AuthService.getCurrentUser().role"></strong></span>
+                    <button @click="logout()" class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 transition">
                         <i class="fas fa-sign-out-alt mr-2"></i>Salir
                     </button>
                 </div>
-            </header>
+            </div>
 
             <!-- Content Area -->
             <main class="p-6">
                 <!-- Dashboard View -->
-                <div x-show="currentView === 'dashboard'" x-cloak>
+                <div x-show="currentView === 'dashboard'" x-cloak x-data="dashboardComponent">
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                         <div class="bg-white p-6 rounded-lg shadow">
                             <div class="flex items-center">
@@ -116,7 +181,7 @@
                 </div>
 
                 <!-- Form View -->
-                <div x-show="currentView === 'form'" x-cloak>
+                <div x-show="currentView === 'form'" x-cloak x-data="formComponent">
                     <div class="bg-white p-6 rounded-lg shadow">
                         <h3 class="text-lg font-semibold mb-4">Nueva Solicitud de Mantenimiento</h3>
                         <form @submit.prevent="saveRequest()">
@@ -179,7 +244,7 @@
                 </div>
 
                 <!-- List View -->
-                <div x-show="currentView === 'list'" x-cloak>
+                <div x-show="currentView === 'list'" x-cloak x-data="listComponent">
                     <div class="bg-white p-6 rounded-lg shadow">
                         <div class="flex justify-between items-center mb-4">
                             <h3 class="text-lg font-semibold">Lista de Solicitudes</h3>
@@ -227,16 +292,16 @@
                                                 </span>
                                             </td>
                                             <td class="py-2 px-4 border-b">
-                                                <input type="text" x-model="request.assignedTo" class="w-full px-2 py-1 border rounded focus:outline-none focus:ring-1 focus:ring-blue-500" @change="updateRequest(request)">
+                                                <input type="text" x-model="request.assignedTo" class="w-full px-2 py-1 border rounded focus:outline-none focus:ring-1 focus:ring-blue-500" @change="updateRequest(request)" :disabled="!canAssign">
                                             </td>
                                             <td class="py-2 px-4 border-b">
                                                 <div class="flex space-x-2">
-                                                    <select x-model="request.status" @change="updateRequest(request)" class="px-2 py-1 border rounded focus:outline-none focus:ring-1 focus:ring-blue-500">
+                                                    <select x-model="request.status" @change="updateRequest(request)" class="px-2 py-1 border rounded focus:outline-none focus:ring-1 focus:ring-blue-500" :disabled="!canChangeStatus">
                                                         <option value="Pendiente">Pendiente</option>
                                                         <option value="En Progreso">En Progreso</option>
                                                         <option value="Cerrada">Cerrada</option>
                                                     </select>
-                                                    <button @click="deleteRequest(request.id)" class="text-red-500 hover:text-red-700">
+                                                    <button @click="deleteRequest(request.id)" class="text-red-500 hover:text-red-700" x-show="canDelete">
                                                         <i class="fas fa-trash"></i>
                                                     </button>
                                                 </div>
@@ -268,397 +333,5 @@
             </main>
         </div>
     </div>
-
-    <script>
-        function maintenanceApp() {
-            return {
-                currentView: 'dashboard',
-                requests: [],
-                form: {
-                    id: null,
-                    internalNumber: '',
-                    brand: '',
-                    line: '',
-                    plate: '',
-                    model: '',
-                    vehicleType: '',
-                    vehicleClass: '',
-                    costCenter: '',
-                    status: 'Pendiente',
-                    assignedTo: '',
-                    date: new Date().toISOString().split('T')[0]
-                },
-                searchTerm: '',
-                filterStatus: '',
-                sortField: 'id',
-                sortDirection: 'asc',
-                currentPage: 1,
-                itemsPerPage: 10,
-                statusChart: null,
-                classChart: null,
-
-                init() {
-                    this.loadRequests();
-                    this.$nextTick(() => {
-                        if (this.currentView === 'dashboard') {
-                            this.renderCharts();
-                        }
-                    });
-                    
-                    this.$watch('currentView', (value) => {
-                        if (value === 'dashboard') {
-                            this.$nextTick(() => {
-                                this.renderCharts();
-                            });
-                        }
-                    });
-                },
-
-                get viewTitle() {
-                    switch(this.currentView) {
-                        case 'dashboard': return 'Panel de Control';
-                        case 'form': return 'Nueva Solicitud';
-                        case 'list': return 'Lista de Solicitudes';
-                        default: return '';
-                    }
-                },
-
-                get stats() {
-                    const pending = this.requests.filter(r => r.status === 'Pendiente').length;
-                    const inProgress = this.requests.filter(r => r.status === 'En Progreso').length;
-                    const closed = this.requests.filter(r => r.status === 'Cerrada').length;
-                    
-                    return { pending, inProgress, closed };
-                },
-
-                get filteredRequests() {
-                    let filtered = [...this.requests];
-                    
-                    if (this.searchTerm) {
-                        const term = this.searchTerm.toLowerCase();
-                        filtered = filtered.filter(r => 
-                            r.internalNumber.toLowerCase().includes(term) ||
-                            r.brand.toLowerCase().includes(term) ||
-                            r.model.toLowerCase().includes(term) ||
-                            r.vehicleType.toLowerCase().includes(term) ||
-                            r.plate.toLowerCase().includes(term)
-                        );
-                    }
-                    
-                    if (this.filterStatus) {
-                        filtered = filtered.filter(r => r.status === this.filterStatus);
-                    }
-                    
-                    return filtered;
-                },
-
-                get sortedRequests() {
-                    return [...this.filteredRequests].sort((a, b) => {
-                        let aVal = a[this.sortField];
-                        let bVal = b[this.sortField];
-                        
-                        if (typeof aVal === 'string') {
-                            aVal = aVal.toLowerCase();
-                            bVal = bVal.toLowerCase();
-                        }
-                        
-                        if (this.sortDirection === 'asc') {
-                            return aVal > bVal ? 1 : -1;
-                        } else {
-                            return aVal < bVal ? 1 : -1;
-                        }
-                    });
-                },
-
-                get paginatedRequests() {
-                    const startIndex = (this.currentPage - 1) * this.itemsPerPage;
-                    const endIndex = startIndex + this.itemsPerPage;
-                    return this.sortedRequests.slice(startIndex, endIndex);
-                },
-
-                get totalPages() {
-                    return Math.ceil(this.filteredRequests.length / this.itemsPerPage);
-                },
-
-                get startIndex() {
-                    return (this.currentPage - 1) * this.itemsPerPage;
-                },
-
-                get endIndex() {
-                    return this.startIndex + this.itemsPerPage;
-                },
-
-                loadRequests() {
-                    const savedRequests = localStorage.getItem('maintenanceRequests');
-                    if (savedRequests) {
-                        this.requests = JSON.parse(savedRequests);
-                    } else {
-                        // Datos de ejemplo iniciales
-                        this.requests = [
-                            {
-                                id: 1,
-                                internalNumber: 'EQ-001',
-                                brand: 'Caterpillar',
-                                line: 'Línea A',
-                                plate: 'MN-1234',
-                                model: '777G',
-                                vehicleType: 'Camión',
-                                vehicleClass: 'Pesado',
-                                costCenter: 'CC-001',
-                                status: 'Pendiente',
-                                assignedTo: '',
-                                date: '2023-05-15'
-                            },
-                            {
-                                id: 2,
-                                internalNumber: 'EQ-002',
-                                brand: 'Komatsu',
-                                line: 'Línea B',
-                                plate: 'MN-5678',
-                                model: 'PC8000',
-                                vehicleType: 'Excavadora',
-                                vehicleClass: 'Pesado',
-                                costCenter: 'CC-002',
-                                status: 'En Progreso',
-                                assignedTo: 'Juan Pérez',
-                                date: '2023-05-16'
-                            },
-                            {
-                                id: 3,
-                                internalNumber: 'EQ-003',
-                                brand: 'Liebherr',
-                                line: 'Línea C',
-                                plate: 'MN-9012',
-                                model: 'T 282',
-                                vehicleType: 'Camión',
-                                vehicleClass: 'Pesado',
-                                costCenter: 'CC-003',
-                                status: 'Cerrada',
-                                assignedTo: 'María López',
-                                date: '2023-05-10'
-                            },
-                            {
-                                id: 4,
-                                internalNumber: 'EQ-004',
-                                brand: 'Hitachi',
-                                line: 'Línea A',
-                                plate: 'MN-3456',
-                                model: 'EX5600',
-                                vehicleType: 'Excavadora',
-                                vehicleClass: 'Pesado',
-                                costCenter: 'CC-001',
-                                status: 'Pendiente',
-                                assignedTo: '',
-                                date: '2023-05-17'
-                            },
-                            {
-                                id: 5,
-                                internalNumber: 'EQ-005',
-                                brand: 'Volvo',
-                                line: 'Línea B',
-                                plate: 'MN-7890',
-                                model: 'A60H',
-                                vehicleType: 'Camión',
-                                vehicleClass: 'Semipesado',
-                                costCenter: 'CC-002',
-                                status: 'En Progreso',
-                                assignedTo: 'Carlos Rodríguez',
-                                date: '2023-05-14'
-                            }
-                        ];
-                        this.saveRequests();
-                    }
-                },
-
-                saveRequests() {
-                    localStorage.setItem('maintenanceRequests', JSON.stringify(this.requests));
-                },
-
-                resetForm() {
-                    this.form = {
-                        id: null,
-                        internalNumber: '',
-                        brand: '',
-                        line: '',
-                        plate: '',
-                        model: '',
-                        vehicleType: '',
-                        vehicleClass: '',
-                        costCenter: '',
-                        status: 'Pendiente',
-                        assignedTo: '',
-                        date: new Date().toISOString().split('T')[0]
-                    };
-                },
-
-                saveRequest() {
-                    if (this.form.id) {
-                        // Actualizar solicitud existente
-                        const index = this.requests.findIndex(r => r.id === this.form.id);
-                        if (index !== -1) {
-                            this.requests[index] = { ...this.form };
-                        }
-                    } else {
-                        // Crear nueva solicitud
-                        const newId = this.requests.length > 0 ? Math.max(...this.requests.map(r => r.id)) + 1 : 1;
-                        this.requests.push({
-                            ...this.form,
-                            id: newId
-                        });
-                    }
-                    
-                    this.saveRequests();
-                    this.resetForm();
-                    
-                    Swal.fire({
-                        title: '¡Éxito!',
-                        text: 'La solicitud ha sido guardada correctamente',
-                        icon: 'success',
-                        confirmButtonText: 'Aceptar'
-                    });
-                    
-                    this.currentView = 'list';
-                },
-
-                updateRequest(request) {
-                    const index = this.requests.findIndex(r => r.id === request.id);
-                    if (index !== -1) {
-                        this.requests[index] = { ...request };
-                        this.saveRequests();
-                    }
-                },
-
-                deleteRequest(id) {
-                    Swal.fire({
-                        title: '¿Estás seguro?',
-                        text: 'Esta acción no se puede revertir',
-                        icon: 'warning',
-                        showCancelButton: true,
-                        confirmButtonColor: '#d33',
-                        cancelButtonColor: '#3085d6',
-                        confirmButtonText: 'Sí, eliminar',
-                        cancelButtonText: 'Cancelar'
-                    }).then((result) => {
-                        if (result.isConfirmed) {
-                            this.requests = this.requests.filter(r => r.id !== id);
-                            this.saveRequests();
-                            
-                            Swal.fire(
-                                '¡Eliminado!',
-                                'La solicitud ha sido eliminada',
-                                'success'
-                            );
-                        }
-                    });
-                },
-
-                sortBy(field) {
-                    if (this.sortField === field) {
-                        this.sortDirection = this.sortDirection === 'asc' ? 'desc' : 'asc';
-                    } else {
-                        this.sortField = field;
-                        this.sortDirection = 'asc';
-                    }
-                },
-
-                nextPage() {
-                    if (this.currentPage < this.totalPages) {
-                        this.currentPage++;
-                    }
-                },
-
-                prevPage() {
-                    if (this.currentPage > 1) {
-                        this.currentPage--;
-                    }
-                },
-
-                goToPage(page) {
-                    this.currentPage = page;
-                },
-
-                renderCharts() {
-                    // Destruir gráficos existentes si los hay
-                    if (this.statusChart) {
-                        this.statusChart.destroy();
-                    }
-                    if (this.classChart) {
-                        this.classChart.destroy();
-                    }
-                    
-                    // Gráfico de barras - Solicitudes por estado
-                    const statusCtx = document.getElementById('statusChart').getContext('2d');
-                    this.statusChart = new Chart(statusCtx, {
-                        type: 'bar',
-                        data: {
-                            labels: ['Pendiente', 'En Progreso', 'Cerrada'],
-                            datasets: [{
-                                label: 'Solicitudes',
-                                data: [
-                                    this.requests.filter(r => r.status === 'Pendiente').length,
-                                    this.requests.filter(r => r.status === 'En Progreso').length,
-                                    this.requests.filter(r => r.status === 'Cerrada').length
-                                ],
-                                backgroundColor: [
-                                    'rgba(255, 206, 86, 0.7)',
-                                    'rgba(54, 162, 235, 0.7)',
-                                    'rgba(75, 192, 192, 0.7)'
-                                ],
-                                borderColor: [
-                                    'rgb(255, 206, 86)',
-                                    'rgb(54, 162, 235)',
-                                    'rgb(75, 192, 192)'
-                                ],
-                                borderWidth: 1
-                            }]
-                        },
-                        options: {
-                            responsive: true,
-                            scales: {
-                                y: {
-                                    beginAtZero: true,
-                                    ticks: {
-                                        precision: 0
-                                    }
-                                }
-                            }
-                        }
-                    });
-                    
-                    // Gráfico circular - Distribución por clase de automotor
-                    const classCtx = document.getElementById('classChart').getContext('2d');
-                    const classCounts = {
-                        'Pesado': this.requests.filter(r => r.vehicleClass === 'Pesado').length,
-                        'Semipesado': this.requests.filter(r => r.vehicleClass === 'Semipesado').length,
-                        'Ligero': this.requests.filter(r => r.vehicleClass === 'Ligero').length
-                    };
-                    
-                    this.classChart = new Chart(classCtx, {
-                        type: 'pie',
-                        data: {
-                            labels: Object.keys(classCounts),
-                            datasets: [{
-                                data: Object.values(classCounts),
-                                backgroundColor: [
-                                    'rgba(255, 99, 132, 0.7)',
-                                    'rgba(54, 162, 235, 0.7)',
-                                    'rgba(255, 206, 86, 0.7)'
-                                ],
-                                borderColor: [
-                                    'rgb(255, 99, 132)',
-                                    'rgb(54, 162, 235)',
-                                    'rgb(255, 206, 86)'
-                                ],
-                                borderWidth: 1
-                            }]
-                        },
-                        options: {
-                            responsive: true
-                        }
-                    });
-                }
-            }
-        }
-    </script>
 </body>
 </html>
