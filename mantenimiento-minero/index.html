@@ -1,10 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <!-- Servicios JS -->
-    <script src="js/services/authService.js"></script>
-    <script src="js/services/storageService.js"></script>
-    <script src="js/services/permissionService.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sistema de Seguimiento de Mantenimiento Minero</title>
@@ -24,7 +20,13 @@
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
-    <link rel="stylesheet" href="css/components/sidebar.css">
+    <style>
+        [x-cloak] { display: none !important; }
+        .sidebar-item:hover { background-color: rgba(59, 130, 246, 0.1); }
+        .active { background-color: rgba(59, 130, 246, 0.2); border-left: 4px solid #3b82f6; }
+        .sortable:hover { cursor: pointer; background-color: rgba(243, 244, 246, 0.5); }
+        .action-buttons { display: flex; justify-content: flex-start; gap: 0.5rem; }
+    </style>
 </head>
 <body class="bg-gray-50 font-sans" x-data="maintenanceApp()">
     <!-- Vista de Login -->
@@ -886,26 +888,22 @@
                 
                 // Métodos para usuarios
                 loadUsers() {
-                    if (typeof loadUsers === 'function') {
-                        const loaded = loadUsers();
-                        if (loaded) {
-                            this.users = loaded;
-                        } else {
-                            // Usuarios de prueba iniciales
-                            this.users = [
-                                { id: 1, name: 'Administrador', username: 'admin', password: 'admin123', role: 'admin' },
-                                { id: 2, name: 'Editor', username: 'editor', password: 'editor123', role: 'editor' },
-                                { id: 3, name: 'Visor', username: 'viewer', password: 'viewer123', role: 'viewer' }
-                            ];
-                            this.saveUsers();
-                        }
+                    const savedUsers = localStorage.getItem('maintenanceUsers');
+                    if (savedUsers) {
+                        this.users = JSON.parse(savedUsers);
+                    } else {
+                        // Usuarios de prueba iniciales
+                        this.users = [
+                            { id: 1, name: 'Administrador', username: 'admin', password: 'admin123', role: 'admin' },
+                            { id: 2, name: 'Editor', username: 'editor', password: 'editor123', role: 'editor' },
+                            { id: 3, name: 'Visor', username: 'viewer', password: 'viewer123', role: 'viewer' }
+                        ];
+                        this.saveUsers();
                     }
                 },
-
+                
                 saveUsers() {
-                    if (typeof saveUsers === 'function') {
-                        saveUsers(this.users);
-                    }
+                    localStorage.setItem('maintenanceUsers', JSON.stringify(this.users));
                 },
                 
                 resetUserForm() {
@@ -1158,21 +1156,17 @@
                 
                 // Métodos para solicitudes borradas
                 loadDeletedRequests() {
-                    if (typeof loadDeletedRequests === 'function') {
-                        const loaded = loadDeletedRequests();
-                        if (loaded) {
-                            this.deletedRequests = loaded;
-                        } else {
-                            this.deletedRequests = [];
-                            this.saveDeletedRequests();
-                        }
+                    const savedDeletedRequests = localStorage.getItem('maintenanceDeletedRequests');
+                    if (savedDeletedRequests) {
+                        this.deletedRequests = JSON.parse(savedDeletedRequests);
+                    } else {
+                        this.deletedRequests = [];
+                        this.saveDeletedRequests();
                     }
                 },
-
+                
                 saveDeletedRequests() {
-                    if (typeof saveDeletedRequests === 'function') {
-                        saveDeletedRequests(this.deletedRequests);
-                    }
+                    localStorage.setItem('maintenanceDeletedRequests', JSON.stringify(this.deletedRequests));
                 },
                 
                 get filteredDeletedRequests() {
@@ -1328,159 +1322,155 @@
                 },
                 
                 loadRequests() {
-                    if (typeof loadRequests === 'function') {
-                        const loaded = loadRequests();
-                        if (loaded) {
-                            this.requests = loaded;
-                        } else {
-                            // Datos de ejemplo iniciales
-                            const now = new Date().toISOString();
-                            this.requests = [
-                                {
-                                    id: 1,
-                                    internalNumber: 'EQ-001',
-                                    brand: 'Caterpillar',
-                                    line: 'Línea A',
-                                    plate: 'MN-1234',
-                                    model: '777G',
-                                    vehicleType: 'Camión',
-                                    vehicleClass: 'Pesado',
-                                    costCenter: 'CC-001',
-                                    status: 'Pendiente',
-                                    assignedTo: '',
-                                    date: '2023-05-15',
-                                    createdAt: now,
-                                    updatedAt: now,
-                                    createdBy: 'Sistema',
-                                    updatedBy: 'Sistema',
-                                    history: [
-                                        {
-                                            timestamp: now,
-                                            user: 'Sistema',
-                                            action: 'Creación',
-                                            oldStatus: '',
-                                            newStatus: 'Pendiente'
-                                        }
-                                    ]
-                                },
-                                {
-                                    id: 2,
-                                    internalNumber: 'EQ-002',
-                                    brand: 'Komatsu',
-                                    line: 'Línea B',
-                                    plate: 'MN-5678',
-                                    model: 'PC8000',
-                                    vehicleType: 'Excavadora',
-                                    vehicleClass: 'Pesado',
-                                    costCenter: 'CC-002',
-                                    status: 'En Progreso',
-                                    assignedTo: 'Juan Pérez',
-                                    date: '2023-05-16',
-                                    createdAt: now,
-                                    updatedAt: now,
-                                    createdBy: 'Sistema',
-                                    updatedBy: 'Sistema',
-                                    history: [
-                                        {
-                                            timestamp: now,
-                                            user: 'Sistema',
-                                            action: 'Creación',
-                                            oldStatus: '',
-                                            newStatus: 'En Progreso'
-                                        }
-                                    ]
-                                },
-                                {
-                                    id: 3,
-                                    internalNumber: 'EQ-003',
-                                    brand: 'Liebherr',
-                                    line: 'Línea C',
-                                    plate: 'MN-9012',
-                                    model: 'T 282',
-                                    vehicleType: 'Camión',
-                                    vehicleClass: 'Pesado',
-                                    costCenter: 'CC-003',
-                                    status: 'Cerrada',
-                                    assignedTo: 'María López',
-                                    date: '2023-05-10',
-                                    createdAt: now,
-                                    updatedAt: now,
-                                    createdBy: 'Sistema',
-                                    updatedBy: 'Sistema',
-                                    history: [
-                                        {
-                                            timestamp: now,
-                                            user: 'Sistema',
-                                            action: 'Creación',
-                                            oldStatus: '',
-                                            newStatus: 'Cerrada'
-                                        }
-                                    ]
-                                },
-                                {
-                                    id: 4,
-                                    internalNumber: 'EQ-004',
-                                    brand: 'Hitachi',
-                                    line: 'Línea A',
-                                    plate: 'MN-3456',
-                                    model: 'EX5600',
-                                    vehicleType: 'Excavadora',
-                                    vehicleClass: 'Pesado',
-                                    costCenter: 'CC-001',
-                                    status: 'Pendiente',
-                                    assignedTo: '',
-                                    date: '2023-05-17',
-                                    createdAt: now,
-                                    updatedAt: now,
-                                    createdBy: 'Sistema',
-                                    updatedBy: 'Sistema',
-                                    history: [
-                                        {
-                                            timestamp: now,
-                                            user: 'Sistema',
-                                            action: 'Creación',
-                                            oldStatus: '',
-                                            newStatus: 'Pendiente'
-                                        }
-                                    ]
-                                },
-                                {
-                                    id: 5,
-                                    internalNumber: 'EQ-005',
-                                    brand: 'Volvo',
-                                    line: 'Línea B',
-                                    plate: 'MN-7890',
-                                    model: 'A60H',
-                                    vehicleType: 'Camión',
-                                    vehicleClass: 'Semipesado',
-                                    costCenter: 'CC-002',
-                                    status: 'En Progreso',
-                                    assignedTo: 'Carlos Rodríguez',
-                                    date: '2023-05-14',
-                                    createdAt: now,
-                                    updatedAt: now,
-                                    createdBy: 'Sistema',
-                                    updatedBy: 'Sistema',
-                                    history: [
-                                        {
-                                            timestamp: now,
-                                            user: 'Sistema',
-                                            action: 'Creación',
-                                            oldStatus: '',
-                                            newStatus: 'En Progreso'
-                                        }
-                                    ]
-                                }
-                            ];
-                            this.saveRequests();
-                        }
+                    const savedRequests = localStorage.getItem('maintenanceRequests');
+                    if (savedRequests) {
+                        this.requests = JSON.parse(savedRequests);
+                    } else {
+                        // Datos de ejemplo iniciales
+                        const now = new Date().toISOString();
+                        this.requests = [
+                            {
+                                id: 1,
+                                internalNumber: 'EQ-001',
+                                brand: 'Caterpillar',
+                                line: 'Línea A',
+                                plate: 'MN-1234',
+                                model: '777G',
+                                vehicleType: 'Camión',
+                                vehicleClass: 'Pesado',
+                                costCenter: 'CC-001',
+                                status: 'Pendiente',
+                                assignedTo: '',
+                                date: '2023-05-15',
+                                createdAt: now,
+                                updatedAt: now,
+                                createdBy: 'Sistema',
+                                updatedBy: 'Sistema',
+                                history: [
+                                    {
+                                        timestamp: now,
+                                        user: 'Sistema',
+                                        action: 'Creación',
+                                        oldStatus: '',
+                                        newStatus: 'Pendiente'
+                                    }
+                                ]
+                            },
+                            {
+                                id: 2,
+                                internalNumber: 'EQ-002',
+                                brand: 'Komatsu',
+                                line: 'Línea B',
+                                plate: 'MN-5678',
+                                model: 'PC8000',
+                                vehicleType: 'Excavadora',
+                                vehicleClass: 'Pesado',
+                                costCenter: 'CC-002',
+                                status: 'En Progreso',
+                                assignedTo: 'Juan Pérez',
+                                date: '2023-05-16',
+                                createdAt: now,
+                                updatedAt: now,
+                                createdBy: 'Sistema',
+                                updatedBy: 'Sistema',
+                                history: [
+                                    {
+                                        timestamp: now,
+                                        user: 'Sistema',
+                                        action: 'Creación',
+                                        oldStatus: '',
+                                        newStatus: 'En Progreso'
+                                    }
+                                ]
+                            },
+                            {
+                                id: 3,
+                                internalNumber: 'EQ-003',
+                                brand: 'Liebherr',
+                                line: 'Línea C',
+                                plate: 'MN-9012',
+                                model: 'T 282',
+                                vehicleType: 'Camión',
+                                vehicleClass: 'Pesado',
+                                costCenter: 'CC-003',
+                                status: 'Cerrada',
+                                assignedTo: 'María López',
+                                date: '2023-05-10',
+                                createdAt: now,
+                                updatedAt: now,
+                                createdBy: 'Sistema',
+                                updatedBy: 'Sistema',
+                                history: [
+                                    {
+                                        timestamp: now,
+                                        user: 'Sistema',
+                                        action: 'Creación',
+                                        oldStatus: '',
+                                        newStatus: 'Cerrada'
+                                    }
+                                ]
+                            },
+                            {
+                                id: 4,
+                                internalNumber: 'EQ-004',
+                                brand: 'Hitachi',
+                                line: 'Línea A',
+                                plate: 'MN-3456',
+                                model: 'EX5600',
+                                vehicleType: 'Excavadora',
+                                vehicleClass: 'Pesado',
+                                costCenter: 'CC-001',
+                                status: 'Pendiente',
+                                assignedTo: '',
+                                date: '2023-05-17',
+                                createdAt: now,
+                                updatedAt: now,
+                                createdBy: 'Sistema',
+                                updatedBy: 'Sistema',
+                                history: [
+                                    {
+                                        timestamp: now,
+                                        user: 'Sistema',
+                                        action: 'Creación',
+                                        oldStatus: '',
+                                        newStatus: 'Pendiente'
+                                    }
+                                ]
+                            },
+                            {
+                                id: 5,
+                                internalNumber: 'EQ-005',
+                                brand: 'Volvo',
+                                line: 'Línea B',
+                                plate: 'MN-7890',
+                                model: 'A60H',
+                                vehicleType: 'Camión',
+                                vehicleClass: 'Semipesado',
+                                costCenter: 'CC-002',
+                                status: 'En Progreso',
+                                assignedTo: 'Carlos Rodríguez',
+                                date: '2023-05-14',
+                                createdAt: now,
+                                updatedAt: now,
+                                createdBy: 'Sistema',
+                                updatedBy: 'Sistema',
+                                history: [
+                                    {
+                                        timestamp: now,
+                                        user: 'Sistema',
+                                        action: 'Creación',
+                                        oldStatus: '',
+                                        newStatus: 'En Progreso'
+                                    }
+                                ]
+                            }
+                        ];
+                        this.saveRequests();
                     }
                 },
-
+                
                 saveRequests() {
-                    if (typeof saveRequests === 'function') {
-                        saveRequests(this.requests);
-                    }
+                    localStorage.setItem('maintenanceRequests', JSON.stringify(this.requests));
                 },
                 
                 resetForm() {
