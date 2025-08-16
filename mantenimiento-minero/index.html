@@ -20,24 +20,13 @@
     <!-- Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
-    <!-- CSS -->
-    <link rel="stylesheet" href="css/styles.css">
-    
-    <!-- JS - Orden correcto de carga -->
-    <script src="js/data/config.js"></script>
-    <script src="js/data/sampleData.js"></script>
-    <script src="js/services/storageService.js"></script>
-    <script src="js/services/authService.js"></script>
-    <script src="js/services/permissionService.js"></script>
-    <script src="js/utils/dateUtils.js"></script>
-    <script src="js/utils/validationUtils.js"></script>
-    <script src="js/utils/chartUtils.js"></script>
-    <script src="js/components/sidebar.js"></script>
-    <script src="js/components/header.js"></script>
-    <script src="js/components/form.js"></script>
-    <script src="js/components/list.js"></script>
-    <script src="js/components/dashboard.js"></script>
-    <script src="js/app.js"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+        .sidebar-item:hover { background-color: rgba(59, 130, 246, 0.1); }
+        .active { background-color: rgba(59, 130, 246, 0.2); border-left: 4px solid #3b82f6; }
+        .sortable:hover { cursor: pointer; background-color: rgba(243, 244, 246, 0.5); }
+        .action-buttons { display: flex; justify-content: flex-start; gap: 0.5rem; }
+    </style>
 </head>
 <body class="bg-gray-50 font-sans" x-data="maintenanceApp()">
     <!-- Vista de Login -->
@@ -47,7 +36,7 @@
                 <div class="mx-auto h-16 w-16 bg-blue-500 rounded-full flex items-center justify-center mb-4">
                     <i class="fas fa-tools text-white text-2xl"></i>
                 </div>
-                <h1 class="text-2xl font-bold text-gray-900">Sistema de Mantenimiento Minero</h1>
+                <h1 class="text-2xl font-bold text-gray-900">Sistema de Seguimiento de Mantenimiento Minero</h1>
                 <p class="mt-2 text-gray-600">Inicia sesión para continuar</p>
             </div>
             
@@ -73,11 +62,10 @@
             </div>
         </div>
     </div>
-
     <!-- Aplicación Principal -->
     <div x-show="currentView !== 'login'" x-cloak class="flex h-screen">
         <!-- Sidebar -->
-        <div x-data="sidebarComponent" class="w-64 bg-white shadow-md">
+        <div class="w-64 bg-white shadow-md">
             <div class="p-4 border-b">
                 <h1 class="text-xl font-bold text-blue-600">Mantenimiento Minero</h1>
             </div>
@@ -86,26 +74,48 @@
                     <i class="fas fa-chart-line mr-3"></i>
                     <span>Dashboard</span>
                 </div>
-                <div @click="currentView = 'form'" :class="{'active': currentView === 'form'}" class="sidebar-item flex items-center p-4 text-gray-700" x-show="AuthService.hasPermission('create_request')">
+                
+                <!-- Nueva Solicitud - Solo para admin y editor -->
+                <div x-show="currentUser.role === 'admin' || currentUser.role === 'editor'" 
+                     @click="currentView = 'form'" 
+                     :class="{'active': currentView === 'form'}" 
+                     class="sidebar-item flex items-center p-4 text-gray-700">
                     <i class="fas fa-plus-circle mr-3"></i>
                     <span>Nueva Solicitud</span>
                 </div>
+                
                 <div @click="currentView = 'list'" :class="{'active': currentView === 'list'}" class="sidebar-item flex items-center p-4 text-gray-700">
                     <i class="fas fa-list mr-3"></i>
                     <span>Solicitudes</span>
                 </div>
                 
+                <!-- Órdenes Borradas - Solo para admin -->
+                <div x-show="currentUser.role === 'admin'" 
+                     @click="currentView = 'deleted'" 
+                     :class="{'active': currentView === 'deleted'}" 
+                     class="sidebar-item flex items-center p-4 text-gray-700">
+                    <i class="fas fa-trash-alt mr-3"></i>
+                    <span>Órdenes Borradas</span>
+                </div>
+                
+                <!-- Gestión de Usuarios - Solo para admin -->
+                <div x-show="currentUser.role === 'admin'" class="mt-4">
+                    <h3 class="px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">Administración</h3>
+                    <div @click="currentView = 'users'" :class="{'active': currentView === 'users'}" class="sidebar-item flex items-center p-4 text-gray-700">
+                        <i class="fas fa-users mr-3"></i>
+                        <span>Gestión de Usuarios</span>
+                    </div>
+                </div>
+                
                 <!-- Herramientas de Administración -->
-                <div class="mt-8 px-4" x-show="AuthService.hasPermission('generate_test_data') || AuthService.hasPermission('clear_all_data')">
+                <div x-show="currentUser.role === 'admin'" class="mt-8 px-4">
                     <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Herramientas de Administración</h3>
                     <div class="mt-2 space-y-2">
                         <button @click="generateTestData()" 
-                                x-show="AuthService.hasPermission('generate_test_data')"
                                 class="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded">
                             <i class="fas fa-magic mr-2"></i>Generar Datos de Prueba
                         </button>
                         <button @click="clearAllData()" 
-                                x-show="AuthService.hasPermission('clear_all_data')"
                                 class="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 rounded">
                             <i class="fas fa-trash-alt mr-2"></i>Eliminar Todos los Datos
                         </button>
@@ -113,25 +123,25 @@
                 </div>
             </nav>
         </div>
-
+        
         <!-- Main Content -->
         <div class="flex-1 overflow-auto">
             <!-- Header -->
-            <div x-data="headerComponent" class="bg-white shadow p-4 flex justify-between items-center">
+            <header class="bg-white shadow p-4 flex justify-between items-center">
                 <h2 class="text-xl font-semibold" x-text="viewTitle"></h2>
                 <div class="flex items-center space-x-4">
-                    <span class="text-gray-600">Usuario: <strong x-text="AuthService.getCurrentUser().name"></strong></span>
-                    <span class="text-gray-600">Rol: <strong x-text="AuthService.getCurrentUser().role"></strong></span>
+                    <span class="text-gray-600">Usuario: <strong x-text="currentUser.name"></strong></span>
+                    <span class="text-gray-600">Rol: <strong x-text="currentUser.role"></strong></span>
                     <button @click="logout()" class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 transition">
                         <i class="fas fa-sign-out-alt mr-2"></i>Salir
                     </button>
                 </div>
-            </div>
-
+            </header>
+            
             <!-- Content Area -->
             <main class="p-6">
                 <!-- Dashboard View -->
-                <div x-show="currentView === 'dashboard'" x-cloak x-data="dashboardComponent">
+                <div x-show="currentView === 'dashboard'" x-cloak>
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                         <div class="bg-white p-6 rounded-lg shadow">
                             <div class="flex items-center">
@@ -167,21 +177,24 @@
                             </div>
                         </div>
                     </div>
-
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         <div class="bg-white p-6 rounded-lg shadow">
                             <h3 class="text-lg font-semibold mb-4">Solicitudes por Estado</h3>
-                            <canvas id="statusChart" width="400" height="200"></canvas>
+                            <div class="relative" style="height: 250px;">
+                                <canvas id="statusChart"></canvas>
+                            </div>
                         </div>
                         <div class="bg-white p-6 rounded-lg shadow">
                             <h3 class="text-lg font-semibold mb-4">Distribución por Clase de Automotor</h3>
-                            <canvas id="classChart" width="400" height="200"></canvas>
+                            <div class="relative" style="height: 250px;">
+                                <canvas id="classChart"></canvas>
+                            </div>
                         </div>
                     </div>
                 </div>
-
+                
                 <!-- Form View -->
-                <div x-show="currentView === 'form'" x-cloak x-data="formComponent">
+                <div x-show="currentView === 'form'" x-cloak>
                     <div class="bg-white p-6 rounded-lg shadow">
                         <h3 class="text-lg font-semibold mb-4">Nueva Solicitud de Mantenimiento</h3>
                         <form @submit.prevent="saveRequest()">
@@ -242,9 +255,84 @@
                         </form>
                     </div>
                 </div>
-
+                
+                <!-- Edit Form View -->
+                <div x-show="currentView === 'edit'" x-cloak>
+                    <div class="bg-white p-6 rounded-lg shadow">
+                        <h3 class="text-lg font-semibold mb-4">Editar Solicitud de Mantenimiento</h3>
+                        <form @submit.prevent="updateEditedRequest()">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label class="block text-gray-700 mb-2">N° Interno</label>
+                                    <input type="text" x-model="editForm.internalNumber" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                </div>
+                                <div>
+                                    <label class="block text-gray-700 mb-2">Marca</label>
+                                    <input type="text" x-model="editForm.brand" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                </div>
+                                <div>
+                                    <label class="block text-gray-700 mb-2">Línea</label>
+                                    <input type="text" x-model="editForm.line" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                </div>
+                                <div>
+                                    <label class="block text-gray-700 mb-2">Placa</label>
+                                    <input type="text" x-model="editForm.plate" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                </div>
+                                <div>
+                                    <label class="block text-gray-700 mb-2">Modelo</label>
+                                    <input type="text" x-model="editForm.model" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                </div>
+                                <div>
+                                    <label class="block text-gray-700 mb-2">Tipo de Vehículo</label>
+                                    <select x-model="editForm.vehicleType" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                        <option value="">Seleccionar...</option>
+                                        <option value="Camión">Camión</option>
+                                        <option value="Excavadora">Excavadora</option>
+                                        <option value="Bulldozer">Bulldozer</option>
+                                        <option value="Cargador Frontal">Cargador Frontal</option>
+                                        <option value="Retroexcavadora">Retroexcavadora</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-gray-700 mb-2">Clase de Automotor</label>
+                                    <select x-model="editForm.vehicleClass" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                        <option value="">Seleccionar...</option>
+                                        <option value="Pesado">Pesado</option>
+                                        <option value="Semipesado">Semipesado</option>
+                                        <option value="Ligero">Ligero</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-gray-700 mb-2">Centro de Costo</label>
+                                    <input type="text" x-model="editForm.costCenter" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                </div>
+                                <div>
+                                    <label class="block text-gray-700 mb-2">Estado</label>
+                                    <select x-model="editForm.status" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                        <option value="Pendiente">Pendiente</option>
+                                        <option value="En Progreso">En Progreso</option>
+                                        <option value="Cerrada">Cerrada</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-gray-700 mb-2">Asignado a</label>
+                                    <input type="text" x-model="editForm.assignedTo" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                            </div>
+                            <div class="mt-6">
+                                <button type="submit" class="bg-blue-500 text-white px-6 py-2 rounded-lg hover:bg-blue-600 transition">
+                                    <i class="fas fa-save mr-2"></i>Actualizar Solicitud
+                                </button>
+                                <button type="button" @click="currentView = 'list'" class="ml-2 bg-gray-300 text-gray-700 px-6 py-2 rounded-lg hover:bg-gray-400 transition">
+                                    <i class="fas fa-times mr-2"></i>Cancelar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                
                 <!-- List View -->
-                <div x-show="currentView === 'list'" x-cloak x-data="listComponent">
+                <div x-show="currentView === 'list'" x-cloak>
                     <div class="bg-white p-6 rounded-lg shadow">
                         <div class="flex justify-between items-center mb-4">
                             <h3 class="text-lg font-semibold">Lista de Solicitudes</h3>
@@ -270,6 +358,8 @@
                                         <th class="py-2 px-4 border-b text-left">Tipo</th>
                                         <th class="py-2 px-4 border-b text-left sortable" @click="sortBy('status')">Estado <i class="fas fa-sort text-xs"></i></th>
                                         <th class="py-2 px-4 border-b text-left">Asignado a</th>
+                                        <th class="py-2 px-4 border-b text-left">Fecha Creación</th>
+                                        <th class="py-2 px-4 border-b text-left">Fecha Actualización</th>
                                         <th class="py-2 px-4 border-b text-left">Acciones</th>
                                     </tr>
                                 </thead>
@@ -291,17 +381,31 @@
                                                     x-text="request.status">
                                                 </span>
                                             </td>
+                                            <td class="py-2 px-4 border-b" x-text="request.assignedTo"></td>
+                                            <td class="py-2 px-4 border-b" x-text="formatDate(request.createdAt)"></td>
+                                            <td class="py-2 px-4 border-b" x-text="formatDate(request.updatedAt)"></td>
                                             <td class="py-2 px-4 border-b">
-                                                <input type="text" x-model="request.assignedTo" class="w-full px-2 py-1 border rounded focus:outline-none focus:ring-1 focus:ring-blue-500" @change="updateRequest(request)" :disabled="!canAssign">
-                                            </td>
-                                            <td class="py-2 px-4 border-b">
-                                                <div class="flex space-x-2">
-                                                    <select x-model="request.status" @change="updateRequest(request)" class="px-2 py-1 border rounded focus:outline-none focus:ring-1 focus:ring-blue-500" :disabled="!canChangeStatus">
-                                                        <option value="Pendiente">Pendiente</option>
-                                                        <option value="En Progreso">En Progreso</option>
-                                                        <option value="Cerrada">Cerrada</option>
-                                                    </select>
-                                                    <button @click="deleteRequest(request.id)" class="text-red-500 hover:text-red-700" x-show="canDelete">
+                                                <div class="action-buttons">
+                                                    <!-- Botón Historial -->
+                                                    <button @click="showHistory(request)" 
+                                                            class="text-purple-500 hover:text-purple-700"
+                                                            title="Ver historial de cambios">
+                                                        <i class="fas fa-history"></i>
+                                                    </button>
+                                                    
+                                                    <!-- Botón Editar - Solo si está pendiente o es admin/editor -->
+                                                    <button @click="editRequest(request)" 
+                                                            x-show="canEditRequest(request)"
+                                                            class="text-blue-500 hover:text-blue-700"
+                                                            title="Editar solicitud">
+                                                        <i class="fas fa-edit"></i>
+                                                    </button>
+                                                    
+                                                    <!-- Botón Eliminar - Según permisos -->
+                                                    <button @click="deleteRequest(request.id)" 
+                                                            x-show="canDeleteRequest(request)"
+                                                            class="text-red-500 hover:text-red-700"
+                                                            title="Eliminar solicitud">
                                                         <i class="fas fa-trash"></i>
                                                     </button>
                                                 </div>
@@ -330,8 +434,1497 @@
                         </div>
                     </div>
                 </div>
+                
+                <!-- Deleted Orders View -->
+                <div x-show="currentView === 'deleted'" x-cloak>
+                    <div class="bg-white p-6 rounded-lg shadow">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-semibold">Órdenes Borradas</h3>
+                            <div class="flex space-x-2">
+                                <input type="text" x-model="deletedSearchTerm" placeholder="Buscar..." class="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <select x-model="deletedFilterStatus" class="px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="">Todos los estados</option>
+                                    <option value="En Progreso">En Progreso</option>
+                                    <option value="Cerrada">Cerrada</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full bg-white">
+                                <thead>
+                                    <tr class="bg-gray-100">
+                                        <th class="py-2 px-4 border-b text-left sortable" @click="sortByDeleted('id')">ID <i class="fas fa-sort text-xs"></i></th>
+                                        <th class="py-2 px-4 border-b text-left sortable" @click="sortByDeleted('internalNumber')">N° Interno <i class="fas fa-sort text-xs"></i></th>
+                                        <th class="py-2 px-4 border-b text-left">Marca</th>
+                                        <th class="py-2 px-4 border-b text-left">Modelo</th>
+                                        <th class="py-2 px-4 border-b text-left">Tipo</th>
+                                        <th class="py-2 px-4 border-b text-left sortable" @click="sortByDeleted('status')">Estado <i class="fas fa-sort text-xs"></i></th>
+                                        <th class="py-2 px-4 border-b text-left">Eliminado por</th>
+                                        <th class="py-2 px-4 border-b text-left">Fecha Eliminación</th>
+                                        <th class="py-2 px-4 border-b text-left">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="request in paginatedDeletedRequests" :key="request.id">
+                                        <tr class="hover:bg-gray-50">
+                                            <td class="py-2 px-4 border-b" x-text="request.id"></td>
+                                            <td class="py-2 px-4 border-b" x-text="request.internalNumber"></td>
+                                            <td class="py-2 px-4 border-b" x-text="request.brand"></td>
+                                            <td class="py-2 px-4 border-b" x-text="request.model"></td>
+                                            <td class="py-2 px-4 border-b" x-text="request.vehicleType"></td>
+                                            <td class="py-2 px-4 border-b">
+                                                <span class="px-2 py-1 rounded-full text-xs" 
+                                                    :class="{
+                                                        'bg-blue-100 text-blue-800': request.status === 'En Progreso',
+                                                        'bg-green-100 text-green-800': request.status === 'Cerrada'
+                                                    }"
+                                                    x-text="request.status">
+                                                </span>
+                                            </td>
+                                            <td class="py-2 px-4 border-b" x-text="request.deletedBy"></td>
+                                            <td class="py-2 px-4 border-b" x-text="formatDateTime(request.deletedAt)"></td>
+                                            <td class="py-2 px-4 border-b">
+                                                <div class="action-buttons">
+                                                    <!-- Botón Restaurar -->
+                                                    <button @click="restoreRequest(request)" 
+                                                            class="text-green-500 hover:text-green-700"
+                                                            title="Restaurar solicitud">
+                                                        <i class="fas fa-undo"></i>
+                                                    </button>
+                                                    
+                                                    <!-- Botón Eliminar Definitivamente -->
+                                                    <button @click="permanentDeleteRequest(request.id)" 
+                                                            class="text-red-500 hover:text-red-700"
+                                                            title="Eliminar definitivamente">
+                                                        <i class="fas fa-trash-alt"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <div class="mt-4 flex justify-between items-center">
+                            <div>
+                                <span x-text="`Mostrando ${deletedStartIndex + 1} a ${Math.min(deletedEndIndex, filteredDeletedRequests.length)} de ${filteredDeletedRequests.length} órdenes borradas`"></span>
+                            </div>
+                            <div class="flex space-x-2">
+                                <button @click="prevDeletedPage()" :disabled="deletedCurrentPage === 1" class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300 disabled:opacity-50">
+                                    <i class="fas fa-chevron-left"></i>
+                                </button>
+                                <template x-for="page in deletedTotalPages" :key="page">
+                                    <button @click="goToDeletedPage(page)" :class="{'bg-blue-500 text-white': deletedCurrentPage === page, 'bg-gray-200': deletedCurrentPage !== page}" class="w-10 h-10 rounded-lg hover:bg-blue-400" x-text="page"></button>
+                                </template>
+                                <button @click="nextDeletedPage()" :disabled="deletedCurrentPage === deletedTotalPages" class="px-4 py-2 bg-gray-200 rounded-lg hover:bg-gray-300 disabled:opacity-50">
+                                    <i class="fas fa-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Users Management View -->
+                <div x-show="currentView === 'users'" x-cloak>
+                    <div class="bg-white p-6 rounded-lg shadow">
+                        <div class="flex justify-between items-center mb-6">
+                            <h3 class="text-lg font-semibold">Gestión de Usuarios</h3>
+                            <button @click="showAddUserForm = true; resetUserForm()" class="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 transition">
+                                <i class="fas fa-plus mr-2"></i>Nuevo Usuario
+                            </button>
+                        </div>
+                        
+                        <!-- Add/Edit User Form -->
+                        <div x-show="showAddUserForm" class="mb-6 p-4 bg-gray-50 rounded-lg">
+                            <h4 class="text-md font-semibold mb-4" x-text="editingUser ? 'Editar Usuario' : 'Agregar Nuevo Usuario'"></h4>
+                            <form @submit.prevent="saveUser()">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-gray-700 mb-2">Nombre</label>
+                                        <input type="text" x-model="userForm.name" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                    </div>
+                                    <div>
+                                        <label class="block text-gray-700 mb-2">Usuario</label>
+                                        <input type="text" x-model="userForm.username" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                    </div>
+                                    <div>
+                                        <label class="block text-gray-700 mb-2">Contraseña</label>
+                                        <input type="password" x-model="userForm.password" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" :required="!editingUser">
+                                    </div>
+                                    <div>
+                                        <label class="block text-gray-700 mb-2">Rol</label>
+                                        <select x-model="userForm.role" class="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                            <option value="">Seleccionar...</option>
+                                            <option value="admin">Administrador</option>
+                                            <option value="editor">Editor</option>
+                                            <option value="viewer">Visor</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="mt-4">
+                                    <button type="submit" class="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 transition">
+                                        <i class="fas fa-save mr-2"></i><span x-text="editingUser ? 'Actualizar' : 'Guardar'"></span>
+                                    </button>
+                                    <button type="button" @click="showAddUserForm = false" class="ml-2 bg-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-400 transition">
+                                        <i class="fas fa-times mr-2"></i>Cancelar
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                        
+                        <!-- Users Table -->
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full bg-white">
+                                <thead>
+                                    <tr class="bg-gray-100">
+                                        <th class="py-2 px-4 border-b text-left">ID</th>
+                                        <th class="py-2 px-4 border-b text-left">Nombre</th>
+                                        <th class="py-2 px-4 border-b text-left">Usuario</th>
+                                        <th class="py-2 px-4 border-b text-left">Rol</th>
+                                        <th class="py-2 px-4 border-b text-left">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="user in users" :key="user.id">
+                                        <tr class="hover:bg-gray-50">
+                                            <td class="py-2 px-4 border-b" x-text="user.id"></td>
+                                            <td class="py-2 px-4 border-b" x-text="user.name"></td>
+                                            <td class="py-2 px-4 border-b" x-text="user.username"></td>
+                                            <td class="py-2 px-4 border-b">
+                                                <span class="px-2 py-1 rounded-full text-xs" 
+                                                    :class="{
+                                                        'bg-red-100 text-red-800': user.role === 'admin',
+                                                        'bg-blue-100 text-blue-800': user.role === 'editor',
+                                                        'bg-green-100 text-green-800': user.role === 'viewer'
+                                                    }"
+                                                    x-text="user.role === 'admin' ? 'Administrador' : user.role === 'editor' ? 'Editor' : 'Visor'">
+                                                </span>
+                                            </td>
+                                            <td class="py-2 px-4 border-b">
+                                                <div class="action-buttons">
+                                                    <button @click="editUser(user)" 
+                                                            class="text-blue-500 hover:text-blue-700"
+                                                            title="Editar usuario">
+                                                        <i class="fas fa-edit"></i>
+                                                    </button>
+                                                    <button @click="deleteUser(user.id)" 
+                                                            x-show="user.id !== currentUser.id"
+                                                            class="text-red-500 hover:text-red-700"
+                                                            title="Eliminar usuario">
+                                                        <i class="fas fa-trash"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
             </main>
         </div>
     </div>
+    
+    <!-- Modal Historial de Cambios -->
+    <div x-show="showHistoryModal" x-cloak class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl">
+            <div class="p-4 border-b">
+                <h3 class="text-lg font-semibold">Historial de Cambios</h3>
+            </div>
+            <div class="p-4">
+                <div class="mb-4">
+                    <p><strong>Solicitud:</strong> <span x-text="selectedHistoryRequest?.internalNumber"></span></p>
+                    <p><strong>Marca:</strong> <span x-text="selectedHistoryRequest?.brand"></span></p>
+                    <p><strong>Modelo:</strong> <span x-text="selectedHistoryRequest?.model"></span></p>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="min-w-full bg-white">
+                        <thead>
+                            <tr class="bg-gray-100">
+                                <th class="py-2 px-4 border-b text-left">Fecha</th>
+                                <th class="py-2 px-4 border-b text-left">Usuario</th>
+                                <th class="py-2 px-4 border-b text-left">Acción</th>
+                                <th class="py-2 px-4 border-b text-left">Estado Anterior</th>
+                                <th class="py-2 px-4 border-b text-left">Estado Nuevo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="change in selectedHistoryRequest?.history || []" :key="change.timestamp">
+                                <tr class="hover:bg-gray-50">
+                                    <td class="py-2 px-4 border-b" x-text="formatDateTime(change.timestamp)"></td>
+                                    <td class="py-2 px-4 border-b" x-text="change.user"></td>
+                                    <td class="py-2 px-4 border-b" x-text="change.action"></td>
+                                    <td class="py-2 px-4 border-b">
+                                        <span class="px-2 py-1 rounded-full text-xs" 
+                                            :class="{
+                                                'bg-yellow-100 text-yellow-800': change.oldStatus === 'Pendiente',
+                                                'bg-blue-100 text-blue-800': change.oldStatus === 'En Progreso',
+                                                'bg-green-100 text-green-800': change.oldStatus === 'Cerrada'
+                                            }"
+                                            x-text="change.oldStatus || '-'">
+                                        </span>
+                                    </td>
+                                    <td class="py-2 px-4 border-b">
+                                        <span class="px-2 py-1 rounded-full text-xs" 
+                                            :class="{
+                                                'bg-yellow-100 text-yellow-800': change.newStatus === 'Pendiente',
+                                                'bg-blue-100 text-blue-800': change.newStatus === 'En Progreso',
+                                                'bg-green-100 text-green-800': change.newStatus === 'Cerrada'
+                                            }"
+                                            x-text="change.newStatus">
+                                        </span>
+                                    </td>
+                                </tr>
+                            </template>
+                            <tr x-show="!selectedHistoryRequest?.history || selectedHistoryRequest?.history.length === 0">
+                                <td colspan="5" class="py-4 px-4 text-center text-gray-500">
+                                    No hay historial de cambios para esta solicitud
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="p-4 border-t flex justify-end">
+                <button @click="showHistoryModal = false" class="bg-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-400 transition">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        function maintenanceApp() {
+            return {
+                // Vista actual
+                currentView: 'login',
+                
+                // Datos de usuario
+                currentUser: {
+                    id: null,
+                    name: '',
+                    role: ''
+                },
+                loginForm: {
+                    username: '',
+                    password: ''
+                },
+                
+                // Usuarios
+                users: [],
+                userForm: {
+                    id: null,
+                    name: '',
+                    username: '',
+                    password: '',
+                    role: ''
+                },
+                showAddUserForm: false,
+                editingUser: false,
+                
+                // Datos de solicitudes
+                requests: [],
+                deletedRequests: [], // Órdenes borradas
+                form: {
+                    id: null,
+                    internalNumber: '',
+                    brand: '',
+                    line: '',
+                    plate: '',
+                    model: '',
+                    vehicleType: '',
+                    vehicleClass: '',
+                    costCenter: '',
+                    status: 'Pendiente',
+                    assignedTo: '',
+                    date: new Date().toISOString().split('T')[0]
+                },
+                editForm: {
+                    id: null,
+                    internalNumber: '',
+                    brand: '',
+                    line: '',
+                    plate: '',
+                    model: '',
+                    vehicleType: '',
+                    vehicleClass: '',
+                    costCenter: '',
+                    status: 'Pendiente',
+                    assignedTo: '',
+                    date: new Date().toISOString().split('T')[0]
+                },
+                searchTerm: '',
+                filterStatus: '',
+                sortField: 'id',
+                sortDirection: 'asc',
+                currentPage: 1,
+                itemsPerPage: 10,
+                
+                // Datos de solicitudes borradas
+                deletedSearchTerm: '',
+                deletedFilterStatus: '',
+                deletedSortField: 'id',
+                deletedSortDirection: 'asc',
+                deletedCurrentPage: 1,
+                deletedItemsPerPage: 10,
+                
+                statusChart: null,
+                classChart: null,
+                
+                // Modal de historial
+                showHistoryModal: false,
+                selectedHistoryRequest: null,
+                
+                init() {
+                    // Cargar usuarios siempre al inicio
+                    this.loadUsers();
+                    
+                    // Verificar si hay una sesión activa
+                    const savedUser = localStorage.getItem('currentUser');
+                    if (savedUser) {
+                        this.currentUser = JSON.parse(savedUser);
+                        this.currentView = 'dashboard';
+                        this.loadRequests();
+                        this.loadDeletedRequests();
+                    }
+                    
+                    this.$nextTick(() => {
+                        if (this.currentView === 'dashboard') {
+                            this.renderCharts();
+                        }
+                    });
+                    
+                    this.$watch('currentView', (value) => {
+                        if (value === 'dashboard') {
+                            this.$nextTick(() => {
+                                this.renderCharts();
+                            });
+                        } else if (value === 'deleted') {
+                            this.loadDeletedRequests();
+                        }
+                    });
+                },
+                
+                // Métodos de autenticación
+                login() {
+                    const user = this.users.find(u => 
+                        u.username === this.loginForm.username && u.password === this.loginForm.password
+                    );
+                    
+                    if (user) {
+                        this.currentUser = {
+                            id: user.id,
+                            name: user.name,
+                            role: user.role
+                        };
+                        
+                        // Guardar en localStorage
+                        localStorage.setItem('currentUser', JSON.stringify(this.currentUser));
+                        
+                        // Cambiar a la vista principal
+                        this.currentView = 'dashboard';
+                        this.loadRequests();
+                        this.loadDeletedRequests();
+                        
+                        Swal.fire({
+                            title: '¡Bienvenido!',
+                            text: `Has iniciado sesión como ${user.name}`,
+                            icon: 'success',
+                            timer: 2000,
+                            showConfirmButton: false
+                        });
+                    } else {
+                        Swal.fire({
+                            title: 'Error',
+                            text: 'Usuario o contraseña incorrectos',
+                            icon: 'error'
+                        });
+                    }
+                },
+                
+                logout() {
+                    Swal.fire({
+                        title: '¿Cerrar sesión?',
+                        text: 'Estás a punto de cerrar tu sesión',
+                        icon: 'question',
+                        showCancelButton: true,
+                        confirmButtonText: 'Sí, cerrar sesión',
+                        cancelButtonText: 'Cancelar'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            // Limpiar localStorage
+                            localStorage.removeItem('currentUser');
+                            
+                            // Limpiar datos de usuario
+                            this.currentUser = {
+                                id: null,
+                                name: '',
+                                role: ''
+                            };
+                            
+                            // Limpiar formulario de login
+                            this.loginForm = {
+                                username: '',
+                                password: ''
+                            };
+                            
+                            // Cambiar a vista de login
+                            this.currentView = 'login';
+                            
+                            Swal.fire({
+                                title: 'Sesión cerrada',
+                                text: 'Has cerrado tu sesión correctamente',
+                                icon: 'success',
+                                timer: 1500,
+                                showConfirmButton: false
+                            });
+                        }
+                    });
+                },
+                
+                // Métodos para usuarios
+                loadUsers() {
+                    const savedUsers = localStorage.getItem('maintenanceUsers');
+                    if (savedUsers) {
+                        this.users = JSON.parse(savedUsers);
+                    } else {
+                        // Usuarios de prueba iniciales
+                        this.users = [
+                            { id: 1, name: 'Administrador', username: 'admin', password: 'admin123', role: 'admin' },
+                            { id: 2, name: 'Editor', username: 'editor', password: 'editor123', role: 'editor' },
+                            { id: 3, name: 'Visor', username: 'viewer', password: 'viewer123', role: 'viewer' }
+                        ];
+                        this.saveUsers();
+                    }
+                },
+                
+                saveUsers() {
+                    localStorage.setItem('maintenanceUsers', JSON.stringify(this.users));
+                },
+                
+                resetUserForm() {
+                    this.userForm = {
+                        id: null,
+                        name: '',
+                        username: '',
+                        password: '',
+                        role: ''
+                    };
+                    this.editingUser = false;
+                },
+                
+                saveUser() {
+                    if (this.editingUser) {
+                        // Actualizar usuario existente
+                        const index = this.users.findIndex(u => u.id === this.userForm.id);
+                        if (index !== -1) {
+                            this.users[index] = { ...this.userForm };
+                        }
+                    } else {
+                        // Crear nuevo usuario
+                        const newId = this.users.length > 0 ? Math.max(...this.users.map(u => u.id)) + 1 : 1;
+                        this.users.push({
+                            ...this.userForm,
+                            id: newId
+                        });
+                    }
+                    
+                    this.saveUsers();
+                    this.showAddUserForm = false;
+                    this.resetUserForm();
+                    
+                    Swal.fire({
+                        title: '¡Éxito!',
+                        text: `El usuario ha sido ${this.editingUser ? 'actualizado' : 'creado'} correctamente`,
+                        icon: 'success',
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
+                },
+                
+                editUser(user) {
+                    this.userForm = { ...user };
+                    this.editingUser = true;
+                    this.showAddUserForm = true;
+                },
+                
+                deleteUser(userId) {
+                    Swal.fire({
+                        title: '¿Estás seguro?',
+                        text: 'Esta acción no se puede revertir',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33',
+                        cancelButtonColor: '#3085d6',
+                        confirmButtonText: 'Sí, eliminar',
+                        cancelButtonText: 'Cancelar'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            this.users = this.users.filter(u => u.id !== userId);
+                            this.saveUsers();
+                            
+                            Swal.fire(
+                                '¡Eliminado!',
+                                'El usuario ha sido eliminado',
+                                'success'
+                            );
+                        }
+                    });
+                },
+                
+                // Métodos para generar datos de prueba
+                generateTestData() {
+                    // Solo admin puede generar datos masivamente
+                    if (this.currentUser.role !== 'admin') {
+                        Swal.fire({
+                            title: 'Acceso denegado',
+                            text: 'No tienes permisos para realizar esta acción',
+                            icon: 'error'
+                        });
+                        return;
+                    }
+                    
+                    Swal.fire({
+                        title: 'Generar datos de prueba',
+                        text: '¿Estás seguro de que quieres generar 20 solicitudes de prueba?',
+                        icon: 'question',
+                        showCancelButton: true,
+                        confirmButtonText: 'Sí, generar',
+                        cancelButtonText: 'Cancelar'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            const vehicleTypes = ['Camión', 'Excavadora', 'Bulldozer', 'Cargador Frontal', 'Retroexcavadora'];
+                            const vehicleClasses = ['Pesado', 'Semipesado', 'Ligero'];
+                            const statuses = ['Pendiente', 'En Progreso', 'Cerrada'];
+                            const brands = ['Caterpillar', 'Komatsu', 'Liebherr', 'Hitachi', 'Volvo'];
+                            
+                            const newRequests = [];
+                            const startId = this.requests.length > 0 ? 
+                                Math.max(...this.requests.map(r => r.id)) + 1 : 1;
+                            
+                            for (let i = 0; i < 20; i++) {
+                                const now = new Date().toISOString();
+                                newRequests.push({
+                                    id: startId + i,
+                                    internalNumber: `EQ-${String(startId + i).padStart(3, '0')}`,
+                                    brand: brands[Math.floor(Math.random() * brands.length)],
+                                    line: `Línea ${String.fromCharCode(65 + Math.floor(Math.random() * 4))}`,
+                                    plate: `MN-${Math.floor(1000 + Math.random() * 9000)}`,
+                                    model: `Modelo ${Math.floor(1 + Math.random() * 10)}`,
+                                    vehicleType: vehicleTypes[Math.floor(Math.random() * vehicleTypes.length)],
+                                    vehicleClass: vehicleClasses[Math.floor(Math.random() * vehicleClasses.length)],
+                                    costCenter: `CC-${String(Math.floor(1 + Math.random() * 9)).padStart(3, '0')}`,
+                                    status: statuses[Math.floor(Math.random() * statuses.length)],
+                                    assignedTo: Math.random() > 0.5 ? `Técnico ${Math.floor(1 + Math.random() * 10)}` : '',
+                                    date: now.split('T')[0],
+                                    createdAt: now,
+                                    updatedAt: now,
+                                    createdBy: this.currentUser.name,
+                                    updatedBy: this.currentUser.name,
+                                    history: [
+                                        {
+                                            timestamp: now,
+                                            user: this.currentUser.name,
+                                            action: 'Creación',
+                                            oldStatus: '',
+                                            newStatus: statuses[Math.floor(Math.random() * statuses.length)]
+                                        }
+                                    ]
+                                });
+                            }
+                            
+                            this.requests = [...this.requests, ...newRequests];
+                            this.saveRequests();
+                            
+                            Swal.fire('¡Éxito!', 'Se han generado 20 solicitudes de prueba', 'success');
+                        }
+                    });
+                },
+                
+                clearAllData() {
+                    // Solo admin puede eliminar todos los datos
+                    if (this.currentUser.role !== 'admin') {
+                        Swal.fire({
+                            title: 'Acceso denegado',
+                            text: 'No tienes permisos para realizar esta acción',
+                            icon: 'error'
+                        });
+                        return;
+                    }
+                    
+                    Swal.fire({
+                        title: 'Eliminar todos los datos',
+                        text: 'Esta acción eliminará permanentemente todas las solicitudes y órdenes borradas. ¿Continuar?',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33',
+                        cancelButtonText: 'Cancelar',
+                        confirmButtonText: 'Sí, eliminar todo'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            this.requests = [];
+                            this.deletedRequests = [];
+                            this.saveRequests();
+                            this.saveDeletedRequests();
+                            
+                            Swal.fire('¡Eliminados!', 'Todos los datos han sido eliminados', 'success');
+                        }
+                    });
+                },
+                
+                // Métodos de la aplicación
+                get viewTitle() {
+                    switch(this.currentView) {
+                        case 'dashboard': return 'Panel de Control';
+                        case 'form': return 'Nueva Solicitud';
+                        case 'edit': return 'Editar Solicitud';
+                        case 'list': return 'Lista de Solicitudes';
+                        case 'deleted': return 'Órdenes Borradas';
+                        case 'users': return 'Gestión de Usuarios';
+                        default: return '';
+                    }
+                },
+                
+                get stats() {
+                    const pending = this.requests.filter(r => r.status === 'Pendiente').length;
+                    const inProgress = this.requests.filter(r => r.status === 'En Progreso').length;
+                    const closed = this.requests.filter(r => r.status === 'Cerrada').length;
+                    
+                    return { pending, inProgress, closed };
+                },
+                
+                get filteredRequests() {
+                    let filtered = [...this.requests];
+                    
+                    if (this.searchTerm) {
+                        const term = this.searchTerm.toLowerCase();
+                        filtered = filtered.filter(r => 
+                            r.internalNumber.toLowerCase().includes(term) ||
+                            r.brand.toLowerCase().includes(term) ||
+                            r.model.toLowerCase().includes(term) ||
+                            r.vehicleType.toLowerCase().includes(term) ||
+                            r.plate.toLowerCase().includes(term)
+                        );
+                    }
+                    
+                    if (this.filterStatus) {
+                        filtered = filtered.filter(r => r.status === this.filterStatus);
+                    }
+                    
+                    return filtered;
+                },
+                
+                get sortedRequests() {
+                    return [...this.filteredRequests].sort((a, b) => {
+                        let aVal = a[this.sortField];
+                        let bVal = b[this.sortField];
+                        
+                        if (typeof aVal === 'string') {
+                            aVal = aVal.toLowerCase();
+                            bVal = bVal.toLowerCase();
+                        }
+                        
+                        if (this.sortDirection === 'asc') {
+                            return aVal > bVal ? 1 : -1;
+                        } else {
+                            return aVal < bVal ? 1 : -1;
+                        }
+                    });
+                },
+                
+                get paginatedRequests() {
+                    const startIndex = (this.currentPage - 1) * this.itemsPerPage;
+                    const endIndex = startIndex + this.itemsPerPage;
+                    return this.sortedRequests.slice(startIndex, endIndex);
+                },
+                
+                get totalPages() {
+                    return Math.ceil(this.filteredRequests.length / this.itemsPerPage);
+                },
+                
+                get startIndex() {
+                    return (this.currentPage - 1) * this.itemsPerPage;
+                },
+                
+                get endIndex() {
+                    return this.startIndex + this.itemsPerPage;
+                },
+                
+                // Métodos para solicitudes borradas
+                loadDeletedRequests() {
+                    const savedDeletedRequests = localStorage.getItem('maintenanceDeletedRequests');
+                    if (savedDeletedRequests) {
+                        this.deletedRequests = JSON.parse(savedDeletedRequests);
+                    } else {
+                        this.deletedRequests = [];
+                        this.saveDeletedRequests();
+                    }
+                },
+                
+                saveDeletedRequests() {
+                    localStorage.setItem('maintenanceDeletedRequests', JSON.stringify(this.deletedRequests));
+                },
+                
+                get filteredDeletedRequests() {
+                    let filtered = [...this.deletedRequests];
+                    
+                    if (this.deletedSearchTerm) {
+                        const term = this.deletedSearchTerm.toLowerCase();
+                        filtered = filtered.filter(r => 
+                            r.internalNumber.toLowerCase().includes(term) ||
+                            r.brand.toLowerCase().includes(term) ||
+                            r.model.toLowerCase().includes(term) ||
+                            r.vehicleType.toLowerCase().includes(term) ||
+                            r.plate.toLowerCase().includes(term)
+                        );
+                    }
+                    
+                    if (this.deletedFilterStatus) {
+                        filtered = filtered.filter(r => r.status === this.deletedFilterStatus);
+                    }
+                    
+                    return filtered;
+                },
+                
+                get sortedDeletedRequests() {
+                    return [...this.filteredDeletedRequests].sort((a, b) => {
+                        let aVal = a[this.deletedSortField];
+                        let bVal = b[this.deletedSortField];
+                        
+                        if (typeof aVal === 'string') {
+                            aVal = aVal.toLowerCase();
+                            bVal = bVal.toLowerCase();
+                        }
+                        
+                        if (this.deletedSortDirection === 'asc') {
+                            return aVal > bVal ? 1 : -1;
+                        } else {
+                            return aVal < bVal ? 1 : -1;
+                        }
+                    });
+                },
+                
+                get paginatedDeletedRequests() {
+                    const startIndex = (this.deletedCurrentPage - 1) * this.deletedItemsPerPage;
+                    const endIndex = startIndex + this.deletedItemsPerPage;
+                    return this.sortedDeletedRequests.slice(startIndex, endIndex);
+                },
+                
+                get deletedTotalPages() {
+                    return Math.ceil(this.filteredDeletedRequests.length / this.deletedItemsPerPage);
+                },
+                
+                get deletedStartIndex() {
+                    return (this.deletedCurrentPage - 1) * this.deletedItemsPerPage;
+                },
+                
+                get deletedEndIndex() {
+                    return this.deletedStartIndex + this.deletedItemsPerPage;
+                },
+                
+                sortByDeleted(field) {
+                    if (this.deletedSortField === field) {
+                        this.deletedSortDirection = this.deletedSortDirection === 'asc' ? 'desc' : 'asc';
+                    } else {
+                        this.deletedSortField = field;
+                        this.deletedSortDirection = 'asc';
+                    }
+                },
+                
+                prevDeletedPage() {
+                    if (this.deletedCurrentPage > 1) {
+                        this.deletedCurrentPage--;
+                    }
+                },
+                
+                nextDeletedPage() {
+                    if (this.deletedCurrentPage < this.deletedTotalPages) {
+                        this.deletedCurrentPage++;
+                    }
+                },
+                
+                goToDeletedPage(page) {
+                    this.deletedCurrentPage = page;
+                },
+                
+                restoreRequest(request) {
+                    Swal.fire({
+                        title: '¿Restaurar solicitud?',
+                        text: 'Esta solicitud será restaurada a la lista principal',
+                        icon: 'question',
+                        showCancelButton: true,
+                        confirmButtonText: 'Sí, restaurar',
+                        cancelButtonText: 'Cancelar'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            // Eliminar de la lista de borradas
+                            this.deletedRequests = this.deletedRequests.filter(r => r.id !== request.id);
+                            this.saveDeletedRequests();
+                            
+                            // Agregar a la lista principal
+                            const now = new Date().toISOString();
+                            const restoredRequest = {
+                                ...request,
+                                createdAt: now,
+                                updatedAt: now,
+                                createdBy: this.currentUser.name,
+                                updatedBy: this.currentUser.name,
+                                history: [
+                                    ...(request.history || []),
+                                    {
+                                        timestamp: now,
+                                        user: this.currentUser.name,
+                                        action: 'Restauración',
+                                        oldStatus: '',
+                                        newStatus: request.status
+                                    }
+                                ]
+                            };
+                            
+                            this.requests.push(restoredRequest);
+                            this.saveRequests();
+                            
+                            Swal.fire(
+                                '¡Restaurada!',
+                                'La solicitud ha sido restaurada correctamente',
+                                'success'
+                            );
+                        }
+                    });
+                },
+                
+                permanentDeleteRequest(id) {
+                    Swal.fire({
+                        title: '¿Eliminar definitivamente?',
+                        text: 'Esta acción no se puede revertir',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33',
+                        cancelButtonColor: '#3085d6',
+                        confirmButtonText: 'Sí, eliminar',
+                        cancelButtonText: 'Cancelar'
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            this.deletedRequests = this.deletedRequests.filter(r => r.id !== id);
+                            this.saveDeletedRequests();
+                            
+                            Swal.fire(
+                                '¡Eliminada!',
+                                'La solicitud ha sido eliminada definitivamente',
+                                'success'
+                            );
+                        }
+                    });
+                },
+                
+                loadRequests() {
+                    const savedRequests = localStorage.getItem('maintenanceRequests');
+                    if (savedRequests) {
+                        this.requests = JSON.parse(savedRequests);
+                    } else {
+                        // Datos de ejemplo iniciales
+                        const now = new Date().toISOString();
+                        this.requests = [
+                            {
+                                id: 1,
+                                internalNumber: 'EQ-001',
+                                brand: 'Caterpillar',
+                                line: 'Línea A',
+                                plate: 'MN-1234',
+                                model: '777G',
+                                vehicleType: 'Camión',
+                                vehicleClass: 'Pesado',
+                                costCenter: 'CC-001',
+                                status: 'Pendiente',
+                                assignedTo: '',
+                                date: '2023-05-15',
+                                createdAt: now,
+                                updatedAt: now,
+                                createdBy: 'Sistema',
+                                updatedBy: 'Sistema',
+                                history: [
+                                    {
+                                        timestamp: now,
+                                        user: 'Sistema',
+                                        action: 'Creación',
+                                        oldStatus: '',
+                                        newStatus: 'Pendiente'
+                                    }
+                                ]
+                            },
+                            {
+                                id: 2,
+                                internalNumber: 'EQ-002',
+                                brand: 'Komatsu',
+                                line: 'Línea B',
+                                plate: 'MN-5678',
+                                model: 'PC8000',
+                                vehicleType: 'Excavadora',
+                                vehicleClass: 'Pesado',
+                                costCenter: 'CC-002',
+                                status: 'En Progreso',
+                                assignedTo: 'Juan Pérez',
+                                date: '2023-05-16',
+                                createdAt: now,
+                                updatedAt: now,
+                                createdBy: 'Sistema',
+                                updatedBy: 'Sistema',
+                                history: [
+                                    {
+                                        timestamp: now,
+                                        user: 'Sistema',
+                                        action: 'Creación',
+                                        oldStatus: '',
+                                        newStatus: 'En Progreso'
+                                    }
+                                ]
+                            },
+                            {
+                                id: 3,
+                                internalNumber: 'EQ-003',
+                                brand: 'Liebherr',
+                                line: 'Línea C',
+                                plate: 'MN-9012',
+                                model: 'T 282',
+                                vehicleType: 'Camión',
+                                vehicleClass: 'Pesado',
+                                costCenter: 'CC-003',
+                                status: 'Cerrada',
+                                assignedTo: 'María López',
+                                date: '2023-05-10',
+                                createdAt: now,
+                                updatedAt: now,
+                                createdBy: 'Sistema',
+                                updatedBy: 'Sistema',
+                                history: [
+                                    {
+                                        timestamp: now,
+                                        user: 'Sistema',
+                                        action: 'Creación',
+                                        oldStatus: '',
+                                        newStatus: 'Cerrada'
+                                    }
+                                ]
+                            },
+                            {
+                                id: 4,
+                                internalNumber: 'EQ-004',
+                                brand: 'Hitachi',
+                                line: 'Línea A',
+                                plate: 'MN-3456',
+                                model: 'EX5600',
+                                vehicleType: 'Excavadora',
+                                vehicleClass: 'Pesado',
+                                costCenter: 'CC-001',
+                                status: 'Pendiente',
+                                assignedTo: '',
+                                date: '2023-05-17',
+                                createdAt: now,
+                                updatedAt: now,
+                                createdBy: 'Sistema',
+                                updatedBy: 'Sistema',
+                                history: [
+                                    {
+                                        timestamp: now,
+                                        user: 'Sistema',
+                                        action: 'Creación',
+                                        oldStatus: '',
+                                        newStatus: 'Pendiente'
+                                    }
+                                ]
+                            },
+                            {
+                                id: 5,
+                                internalNumber: 'EQ-005',
+                                brand: 'Volvo',
+                                line: 'Línea B',
+                                plate: 'MN-7890',
+                                model: 'A60H',
+                                vehicleType: 'Camión',
+                                vehicleClass: 'Semipesado',
+                                costCenter: 'CC-002',
+                                status: 'En Progreso',
+                                assignedTo: 'Carlos Rodríguez',
+                                date: '2023-05-14',
+                                createdAt: now,
+                                updatedAt: now,
+                                createdBy: 'Sistema',
+                                updatedBy: 'Sistema',
+                                history: [
+                                    {
+                                        timestamp: now,
+                                        user: 'Sistema',
+                                        action: 'Creación',
+                                        oldStatus: '',
+                                        newStatus: 'En Progreso'
+                                    }
+                                ]
+                            }
+                        ];
+                        this.saveRequests();
+                    }
+                },
+                
+                saveRequests() {
+                    localStorage.setItem('maintenanceRequests', JSON.stringify(this.requests));
+                },
+                
+                resetForm() {
+                    this.form = {
+                        id: null,
+                        internalNumber: '',
+                        brand: '',
+                        line: '',
+                        plate: '',
+                        model: '',
+                        vehicleType: '',
+                        vehicleClass: '',
+                        costCenter: '',
+                        status: 'Pendiente',
+                        assignedTo: '',
+                        date: new Date().toISOString().split('T')[0]
+                    };
+                },
+                
+                saveRequest() {
+                    // Verificar permisos para crear solicitudes
+                    if (this.currentUser.role === 'viewer') {
+                        Swal.fire({
+                            title: 'Acceso denegado',
+                            text: 'No tienes permisos para crear solicitudes',
+                            icon: 'error'
+                        });
+                        return;
+                    }
+                    
+                    const now = new Date().toISOString();
+                    
+                    if (this.form.id) {
+                        // Actualizar solicitud existente
+                        const index = this.requests.findIndex(r => r.id === this.form.id);
+                        if (index !== -1) {
+                            const oldStatus = this.requests[index].status;
+                            const newStatus = this.form.status;
+                            
+                            // Agregar al historial si cambió el estado
+                            if (oldStatus !== newStatus) {
+                                this.requests[index].history.push({
+                                    timestamp: now,
+                                    user: this.currentUser.name,
+                                    action: 'Actualización',
+                                    oldStatus: oldStatus,
+                                    newStatus: newStatus
+                                });
+                            }
+                            
+                            this.requests[index] = { 
+                                ...this.form, 
+                                updatedAt: now,
+                                updatedBy: this.currentUser.name
+                            };
+                        }
+                    } else {
+                        // Crear nueva solicitud
+                        const newId = this.requests.length > 0 ? Math.max(...this.requests.map(r => r.id)) + 1 : 1;
+                        this.requests.push({
+                            ...this.form,
+                            id: newId,
+                            createdAt: now,
+                            updatedAt: now,
+                            createdBy: this.currentUser.name,
+                            updatedBy: this.currentUser.name,
+                            history: [
+                                {
+                                    timestamp: now,
+                                    user: this.currentUser.name,
+                                    action: 'Creación',
+                                    oldStatus: '',
+                                    newStatus: this.form.status
+                                }
+                            ]
+                        });
+                    }
+                    
+                    this.saveRequests();
+                    this.resetForm();
+                    
+                    Swal.fire({
+                        title: '¡Éxito!',
+                        text: 'La solicitud ha sido guardada correctamente',
+                        icon: 'success',
+                        confirmButtonText: 'Aceptar'
+                    });
+                    
+                    this.currentView = 'list';
+                },
+                
+                // Métodos para editar solicitudes
+                canEditRequest(request) {
+                    // Si es admin o editor, puede editar solicitudes en estado "Pendiente"
+                    if (this.currentUser.role === 'admin' || this.currentUser.role === 'editor') {
+                        return request.status === 'Pendiente';
+                    }
+                    
+                    // El rol visor no puede editar
+                    return false;
+                },
+                
+                editRequest(request) {
+                    if (!this.canEditRequest(request)) {
+                        Swal.fire({
+                            title: 'Acceso denegado',
+                            text: 'No tienes permisos para editar esta solicitud',
+                            icon: 'error'
+                        });
+                        return;
+                    }
+                    
+                    this.editForm = { ...request };
+                    this.currentView = 'edit';
+                },
+                
+                updateEditedRequest() {
+                    const now = new Date().toISOString();
+                    const index = this.requests.findIndex(r => r.id === this.editForm.id);
+                    
+                    if (index !== -1) {
+                        const oldStatus = this.requests[index].status;
+                        const newStatus = this.editForm.status;
+                        
+                        // Agregar al historial si cambió el estado
+                        if (oldStatus !== newStatus) {
+                            this.requests[index].history.push({
+                                timestamp: now,
+                                user: this.currentUser.name,
+                                action: 'Actualización',
+                                oldStatus: oldStatus,
+                                newStatus: newStatus
+                            });
+                        }
+                        
+                        this.requests[index] = { 
+                            ...this.editForm, 
+                            updatedAt: now,
+                            updatedBy: this.currentUser.name
+                        };
+                        
+                        this.saveRequests();
+                        
+                        Swal.fire({
+                            title: '¡Éxito!',
+                            text: 'La solicitud ha sido actualizada correctamente',
+                            icon: 'success',
+                            confirmButtonText: 'Aceptar'
+                        });
+                        
+                        this.currentView = 'list';
+                    }
+                },
+                
+                updateRequest(request) {
+                    const now = new Date().toISOString();
+                    const index = this.requests.findIndex(r => r.id === request.id);
+                    
+                    if (index !== -1) {
+                        const oldStatus = this.requests[index].status;
+                        const newStatus = request.status;
+                        
+                        // Agregar al historial si cambió el estado
+                        if (oldStatus !== newStatus) {
+                            this.requests[index].history.push({
+                                timestamp: now,
+                                user: this.currentUser.name,
+                                action: 'Actualización',
+                                oldStatus: oldStatus,
+                                newStatus: newStatus
+                            });
+                        }
+                        
+                        this.requests[index] = { 
+                            ...request, 
+                            updatedAt: now,
+                            updatedBy: this.currentUser.name
+                        };
+                        
+                        this.saveRequests();
+                    }
+                },
+                
+                // Métodos para eliminar solicitudes
+                canDeleteRequest(request) {
+                    // El visor no puede eliminar ninguna solicitud
+                    if (this.currentUser.role === 'viewer') {
+                        return false;
+                    }
+                    
+                    // El editor solo puede eliminar solicitudes en estado "Pendiente"
+                    if (this.currentUser.role === 'editor') {
+                        return request.status === 'Pendiente';
+                    }
+                    
+                    // El admin puede eliminar cualquier solicitud
+                    return true;
+                },
+                
+                deleteRequest(id) {
+                    const request = this.requests.find(r => r.id === id);
+                    
+                    if (!request || !this.canDeleteRequest(request)) {
+                        Swal.fire({
+                            title: 'Acceso denegado',
+                            text: 'No tienes permisos para eliminar esta solicitud',
+                            icon: 'error'
+                        });
+                        return;
+                    }
+                    
+                    // Si es admin y la solicitud está en estado "En Progreso" o "Cerrada", guardar en LOD
+                    if (this.currentUser.role === 'admin' && 
+                        (request.status === 'En Progreso' || request.status === 'Cerrada')) {
+                        Swal.fire({
+                            title: '¿Eliminar solicitud?',
+                            text: 'Esta solicitud será movida a la sección de órdenes borradas',
+                            icon: 'warning',
+                            showCancelButton: true,
+                            confirmButtonColor: '#d33',
+                            cancelButtonColor: '#3085d6',
+                            confirmButtonText: 'Sí, eliminar',
+                            cancelButtonText: 'Cancelar'
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                // Eliminar de la lista principal
+                                this.requests = this.requests.filter(r => r.id !== id);
+                                this.saveRequests();
+                                
+                                // Agregar a la lista de órdenes borradas
+                                const now = new Date().toISOString();
+                                const deletedRequest = {
+                                    ...request,
+                                    deletedAt: now,
+                                    deletedBy: this.currentUser.name,
+                                    history: [
+                                        ...(request.history || []),
+                                        {
+                                            timestamp: now,
+                                            user: this.currentUser.name,
+                                            action: 'Eliminación',
+                                            oldStatus: request.status,
+                                            newStatus: 'Eliminada'
+                                        }
+                                    ]
+                                };
+                                
+                                this.deletedRequests.push(deletedRequest);
+                                this.saveDeletedRequests();
+                                
+                                Swal.fire(
+                                    '¡Eliminada!',
+                                    'La solicitud ha sido movida a órdenes borradas',
+                                    'success'
+                                );
+                            }
+                        });
+                    } else {
+                        // Eliminación directa para solicitudes pendientes o para editor
+                        Swal.fire({
+                            title: '¿Eliminar solicitud?',
+                            text: 'Esta acción no se puede revertir',
+                            icon: 'warning',
+                            showCancelButton: true,
+                            confirmButtonColor: '#d33',
+                            cancelButtonColor: '#3085d6',
+                            confirmButtonText: 'Sí, eliminar',
+                            cancelButtonText: 'Cancelar'
+                        }).then((result) => {
+                            if (result.isConfirmed) {
+                                this.requests = this.requests.filter(r => r.id !== id);
+                                this.saveRequests();
+                                
+                                Swal.fire(
+                                    '¡Eliminada!',
+                                    'La solicitud ha sido eliminada',
+                                    'success'
+                                );
+                            }
+                        });
+                    }
+                },
+                
+                // Métodos para historial
+                showHistory(request) {
+                    this.selectedHistoryRequest = request;
+                    this.showHistoryModal = true;
+                },
+                
+                // Métodos de formato de fecha
+                formatDate(dateString) {
+                    if (!dateString) return '';
+                    
+                    const date = new Date(dateString);
+                    const day = String(date.getDate()).padStart(2, '0');
+                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                    const year = date.getFullYear();
+                    
+                    return `${day}/${month}/${year}`;
+                },
+                
+                formatDateTime(dateString) {
+                    if (!dateString) return '';
+                    
+                    const date = new Date(dateString);
+                    const day = String(date.getDate()).padStart(2, '0');
+                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                    const year = date.getFullYear();
+                    const hours = String(date.getHours()).padStart(2, '0');
+                    const minutes = String(date.getMinutes()).padStart(2, '0');
+                    
+                    return `${day}/${month}/${year} ${hours}:${minutes}`;
+                },
+                
+                sortBy(field) {
+                    if (this.sortField === field) {
+                        this.sortDirection = this.sortDirection === 'asc' ? 'desc' : 'asc';
+                    } else {
+                        this.sortField = field;
+                        this.sortDirection = 'asc';
+                    }
+                },
+                
+                nextPage() {
+                    if (this.currentPage < this.totalPages) {
+                        this.currentPage++;
+                    }
+                },
+                
+                prevPage() {
+                    if (this.currentPage > 1) {
+                        this.currentPage--;
+                    }
+                },
+                
+                goToPage(page) {
+                    this.currentPage = page;
+                },
+                
+                renderCharts() {
+                    // Destruir gráficos existentes si los hay
+                    if (this.statusChart) {
+                        this.statusChart.destroy();
+                    }
+                    if (this.classChart) {
+                        this.classChart.destroy();
+                    }
+                    
+                    // Gráfico de barras - Solicitudes por estado
+                    const statusCtx = document.getElementById('statusChart').getContext('2d');
+                    this.statusChart = new Chart(statusCtx, {
+                        type: 'bar',
+                        data: {
+                            labels: ['Pendiente', 'En Progreso', 'Cerrada'],
+                            datasets: [{
+                                label: 'Solicitudes',
+                                data: [
+                                    this.requests.filter(r => r.status === 'Pendiente').length,
+                                    this.requests.filter(r => r.status === 'En Progreso').length,
+                                    this.requests.filter(r => r.status === 'Cerrada').length
+                                ],
+                                backgroundColor: [
+                                    'rgba(255, 206, 86, 0.7)',
+                                    'rgba(54, 162, 235, 0.7)',
+                                    'rgba(75, 192, 192, 0.7)'
+                                ],
+                                borderColor: [
+                                    'rgb(255, 206, 86)',
+                                    'rgb(54, 162, 235)',
+                                    'rgb(75, 192, 192)'
+                                ],
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: {
+                                        precision: 0
+                                    }
+                                }
+                            }
+                        }
+                    });
+                    
+                    // Gráfico circular - Distribución por clase de automotor
+                    const classCtx = document.getElementById('classChart').getContext('2d');
+                    const classCounts = {
+                        'Pesado': this.requests.filter(r => r.vehicleClass === 'Pesado').length,
+                        'Semipesado': this.requests.filter(r => r.vehicleClass === 'Semipesado').length,
+                        'Ligero': this.requests.filter(r => r.vehicleClass === 'Ligero').length
+                    };
+                    
+                    // Filtrar categorías con valor cero para que no aparezcan en el gráfico
+                    const filteredClassCounts = {};
+                    Object.keys(classCounts).forEach(key => {
+                        if (classCounts[key] > 0) {
+                            filteredClassCounts[key] = classCounts[key];
+                        }
+                    });
+                    
+                    this.classChart = new Chart(classCtx, {
+                        type: 'pie',
+                        data: {
+                            labels: Object.keys(filteredClassCounts),
+                            datasets: [{
+                                data: Object.values(filteredClassCounts),
+                                backgroundColor: [
+                                    'rgba(255, 99, 132, 0.7)',
+                                    'rgba(54, 162, 235, 0.7)',
+                                    'rgba(255, 206, 86, 0.7)'
+                                ],
+                                borderColor: [
+                                    'rgb(255, 99, 132)',
+                                    'rgb(54, 162, 235)',
+                                    'rgb(255, 206, 86)'
+                                ],
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: {
+                                    position: 'bottom',
+                                    labels: {
+                                        boxWidth: 12,
+                                        padding: 15,
+                                        font: {
+                                            size: 12
+                                        }
+                                    }
+                                },
+                                tooltip: {
+                                    callbacks: {
+                                        label: function(context) {
+                                            const label = context.label || '';
+                                            const value = context.raw || 0;
+                                            const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                            const percentage = ((value / total) * 100).toFixed(1);
+                                            return `${label}: ${value} (${percentage}%)`;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
+            }
+        }
+    </script>
 </body>
 </html>
